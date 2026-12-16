@@ -1,0 +1,8 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Strip test</title>
+<style>html{background:lime linear-gradient(yellow,magenta)}body{margin:0}
+#p{position:fixed;inset:0;background:#223;color:#fff;font:15px/1.5 system-ui;padding:8px}
+.r{position:fixed;height:25%;width:120px;background:red}
+#e{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);visibility:hidden}</style>
+<div id="p"><b>Strip test: send me a screenshot of this</b><pre id="o"></pre></div><div id="e"></div>
+<div class="r" style="left:-120px;top:38%"></div><div class="r" style="right:-120px;top:38%"></div>
+<script>const f=()=>{const r=e.getBoundingClientRect();o.textContent=JSON.stringify({inner:[innerWidth,innerHeight],screen:[screen.width,screen.height],safeL:r.left,safeR:innerWidth-r.right,safeT:r.top,safeB:innerHeight-r.bottom,doc:document.documentElement.clientWidth,dpr:devicePixelRatio},null,1)+'\n'+navigator.userAgent.slice(-60)};f();addEventListener('resize',f);setInterval(f,1000)</script>

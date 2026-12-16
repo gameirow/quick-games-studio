@@ -1,0 +1,2570 @@
+/* Minimalist Swiss-Japanese Motorsport UI (Art of Rally / Poly Track inspired)
+ * Calm obsidian glass surfaces, crisp hairline borders, restrained Tokyo Vermilion accent,
+ * smooth spring animations, and ZERO backdrop-filter for locked 60 FPS on 4 GB Chromebooks!
+ */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #14161e;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#ui {
+  --bg: rgba(14, 16, 23, 0.88);
+  --bg-solid: #11141c;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-hi: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.11);
+  --line-hi: rgba(255, 255, 255, 0.22);
+  --text: #f4f6fa;
+  --muted: #98a2b3;
+  --accent: #ff4d3d;
+  --accent-hi: #ff6354;
+  --gold: #f5b82e;
+  --cyan: #38e0ff;
+  --green: #34d399;
+  --sl: max(16px, env(safe-area-inset-left));
+  --sr: max(16px, env(safe-area-inset-right));
+  --st: max(14px, env(safe-area-inset-top));
+  --sb: max(16px, env(safe-area-inset-bottom));
+
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--text);
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#ui.clip-mode { display: none !important; }
+.hidden { display: none !important; }
+
+/* Subtle crisp drop-shadow ONLY for floating text directly over the 3D viewport */
+.ol {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- Minimalist Tactile Buttons ---------- */
+#ui button {
+  pointer-events: auto;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+}
+
+#ui button:hover:not(:disabled) {
+  background: var(--surface-hi);
+  border-color: var(--line-hi);
+  transform: translateY(-1px);
+}
+
+#ui button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+#ui button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#ui button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px rgba(255, 77, 61, 0.28);
+}
+#ui button.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+  box-shadow: 0 8px 24px rgba(255, 77, 61, 0.38);
+}
+
+#ui button.big {
+  padding: 12px 26px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+
+#ui button.gold {
+  background: rgba(245, 184, 46, 0.14);
+  border-color: rgba(245, 184, 46, 0.45);
+  color: #ffd56b;
+}
+#ui button.gold:hover:not(:disabled) {
+  background: rgba(245, 184, 46, 0.24);
+  border-color: rgba(245, 184, 46, 0.7);
+}
+
+#ui button.ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+}
+#ui button.ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface);
+}
+
+#ui button.icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 15px;
+}
+
+.ad-badge {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+/* ---------- Minimalist Top HUD ---------- */
+.hud-top {
+  position: absolute;
+  top: var(--st);
+  left: var(--sl);
+  right: var(--sr);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hud-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-left-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pill {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pill.gold-pill { color: var(--gold); }
+.pill.rival-pill {
+  background: rgba(14, 16, 23, 0.72);
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.hud-center {
+  position: absolute;
+  top: var(--st);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: min(300px, 38vw);
+}
+
+.order-tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.prog-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(14, 16, 23, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.prog-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  border-radius: 99px;
+  transition: width 0.1s linear;
+}
+
+.stab-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 82%;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stab-track {
+  flex: 1;
+  height: 5px;
+  background: rgba(14, 16, 23, 0.72);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.stab-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--green);
+  border-radius: 99px;
+}
+
+/* ---------- Curved Minimal Telemetry Arc Gauges ---------- */
+.arc-hud {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(68px, 12vh, 118px);
+  transform: translateX(-50%);
+  width: min(560px, 92vw);
+  height: 185px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.arc-side {
+  position: relative;
+  width: 112px;
+  height: 185px;
+}
+
+.arc-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.arc-mult-badge {
+  position: absolute;
+  top: -12px;
+  right: 12px;
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+
+.arc-label {
+  position: absolute;
+  bottom: -4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 246, 250, 0.8);
+  white-space: nowrap;
+}
+
+.hp-danger {
+  animation: hpBlink 0.45s ease-in-out infinite;
+}
+@keyframes hpBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Upcoming Big Curve Drift Indicator (Clean Motorsport Telemetry Tag) */
+.corner-warn {
+  position: absolute;
+  top: clamp(70px, 11.5vh, 96px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg);
+  border: 1px solid rgba(255, 77, 61, 0.65);
+  border-radius: 99px;
+  padding: 5px 15px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: cornerSlide 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.corner-warn .cw-accent { color: var(--accent); }
+@keyframes cornerSlide {
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* Drift Callout */
+.drift-callout {
+  position: absolute;
+  bottom: clamp(195px, 30vh, 255px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+.drift-tier {
+  font-size: clamp(16px, 2.6vmin, 22px);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-block;
+}
+.drift-tier.t1 { color: var(--cyan); }
+.drift-tier.t2 { color: #ff9c38; }
+.drift-tier.t3 { color: var(--gold); }
+
+/* Floating World Popups */
+#popups {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.popup-word {
+  position: absolute;
+  font-size: clamp(14px, 2vmin, 18px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  animation: popRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes popRise {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.85); }
+  18% { opacity: 1; transform: translate(-50%, -65%) scale(1.04); }
+  100% { opacity: 0; transform: translate(-50%, -135%) scale(0.96); }
+}
+
+/* Minimalist Telemetry Speedometer (Bottom Left) */
+.hud-bottom-left {
+  position: absolute;
+  bottom: var(--sb);
+  left: var(--sl);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Zero-Cost Live Corner HUD Minimap (Bottom Right Desktop / Top Right Mobile, zero backdrop-filter!) */
+.hud-minimap {
+  position: absolute;
+  right: var(--sr);
+  bottom: var(--sb);
+  width: 142px;
+  background: rgba(14, 16, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 3px solid #ef233c;
+  border-radius: 10px;
+  padding: 5px 6px 6px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.44);
+  pointer-events: none;
+}
+.hud-mm-head {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffd34e;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-mm-canvas {
+  position: relative;
+  width: 128px;
+  height: 96px;
+  overflow: hidden;
+}
+.hud-mm-svg {
+  position: absolute;
+  inset: 0;
+}
+.hud-mm-svg svg {
+  display: block;
+}
+.hud-mm-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 12px solid #38e0ff;
+  filter: drop-shadow(0 0 4px #38e0ff);
+  will-change: transform;
+  pointer-events: none;
+}
+#ui.lowfx .hud-mm-arrow { filter: none; }
+.speed-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 13px;
+}
+.speed-val {
+  font-size: 26px;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.speed-unit {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+/* ---------- Progressive / Gradual Animated In-Drive Tutorial Cue ---------- */
+.cue-ribbon {
+  position: absolute;
+  bottom: var(--sb);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 16, 23, 0.92);
+  border: 1px solid var(--line-hi);
+  border-radius: 14px;
+  padding: 10px 16px 12px;
+  width: min(460px, 88vw);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  pointer-events: auto;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  animation: cueEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cue-ribbon.done {
+  border-color: rgba(52, 211, 153, 0.65);
+}
+@keyframes cueEnter {
+  from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+.cue-keys {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.cue-key {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-bottom-width: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  animation: keyTap 1.4s ease-in-out infinite;
+}
+.cue-key.accent {
+  background: rgba(255, 77, 61, 0.22);
+  border-color: rgba(255, 77, 61, 0.65);
+  color: #ffd6d2;
+}
+.cue-key.cyan {
+  background: rgba(56, 224, 255, 0.16);
+  border-color: rgba(56, 224, 255, 0.55);
+  color: #bdf4ff;
+}
+.cue-key.delay { animation-delay: 0.35s; }
+@keyframes keyTap {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(2px); border-bottom-width: 1px; }
+  65% { transform: translateY(0); }
+}
+
+.cue-body {
+  flex: 1;
+  min-width: 0;
+}
+.cue-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+}
+.cue-step {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cue-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.cue-ribbon.done .cue-title { color: var(--green); }
+.cue-desc {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.cue-dismiss {
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  color: var(--muted) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  flex-shrink: 0;
+}
+.cue-dismiss:hover { color: #fff !important; background: var(--surface) !important; }
+
+.cue-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.cue-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.12s linear, background 0.2s ease;
+}
+.cue-ribbon.done .cue-bar-fill { background: var(--green); }
+
+/* Mobile Touch Controls */
+.touch-controls {
+  position: absolute;
+  bottom: var(--sb);
+  left: var(--sl);
+  right: var(--sr);
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.touch-controls.show { display: flex; }
+.touch-steer { display: flex; gap: 10px; }
+.touch-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.touch-btn {
+  pointer-events: auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px !important;
+  background: var(--bg) !important;
+  font-size: 22px !important;
+  padding: 0 !important;
+}
+.touch-drift {
+  pointer-events: auto;
+  width: 104px;
+  height: 64px;
+  border-radius: 14px !important;
+  font-size: 14px !important;
+}
+.touch-nitro {
+  pointer-events: auto;
+  width: 104px;
+  height: 44px;
+  border-radius: 12px !important;
+  background: rgba(56, 224, 255, 0.18) !important;
+  border-color: rgba(56, 224, 255, 0.55) !important;
+  color: var(--cyan) !important;
+  font-size: 13px !important;
+}
+
+/* ---------- CTR-Inspired Japanese Arcade Title & Map Select Screen ---------- */
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.jp-hero-left {
+  position: absolute;
+  top: var(--st);
+  left: var(--sl);
+  bottom: 58px;
+  width: min(56vw, 680px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.title-brand {
+  text-align: left;
+  animation: fadeDown 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.jp-eyebrow-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #141226;
+  color: #ffd34e;
+  padding: 4px 14px 4px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transform: skewX(-12deg) rotate(-1.5deg);
+  border-left: 4px solid #e62e3d;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38);
+  margin-bottom: 8px;
+}
+.jp-eyebrow-ribbon span { transform: skewX(12deg); }
+
+.title-logo {
+  margin: 0;
+  font-size: clamp(32px, 5.2vmin, 54px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 0.94;
+  color: #fffaf0;
+  text-transform: uppercase;
+  text-shadow:
+    3px 3px 0 #141226,
+    -1px -1px 0 #141226,
+    0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.title-logo span {
+  display: inline-block;
+  color: #ffd34e;
+  font-size: 0.74em;
+  letter-spacing: 0.08em;
+  margin-left: 6px;
+  text-shadow:
+    2px 2px 0 #c91e32,
+    4px 4px 0 #141226;
+}
+
+.jp-status-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.jp-skew-pill {
+  background: rgba(20, 18, 38, 0.88);
+  border: 2px solid rgba(255, 250, 240, 0.2);
+  border-left: 4px solid #ffd34e;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fffaf0;
+  transform: skewX(-12deg);
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
+}
+.jp-skew-pill > span {
+  display: inline-block;
+  transform: skewX(12deg);
+}
+.jp-skew-pill.gold { color: #ffd34e; }
+
+.jp-stage-nameplate {
+  background: rgba(18, 16, 36, 0.92);
+  border-left: 5px solid #e62e3d;
+  border-bottom: 3px solid #ffd34e;
+  padding: 10px 18px 10px 14px;
+  transform: skewX(-11deg) rotate(-1.5deg);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.42);
+  max-width: 470px;
+}
+.jp-stage-nameplate-inner {
+  transform: skewX(11deg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jp-stage-nameplate-inner.jp-stage-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.jp-stage-preview {
+  width: 124px;
+  height: 86px;
+  flex-shrink: 0;
+  background: rgba(10, 12, 24, 0.78);
+  border: 1px solid rgba(255, 250, 240, 0.14);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.jp-stage-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.jp-stage-nameplate small {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffd34e;
+  text-transform: uppercase;
+}
+.jp-stage-nameplate strong {
+  font-size: 17px;
+  font-weight: 900;
+  font-style: italic;
+  color: #fffaf0;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.jp-stage-nameplate em {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(255, 248, 238, 0.72);
+}
+
+/* Slanted CTR-Style Japanese Crimson-Vermilion Right Panel (Zero backdrop-filter!) */
+.jp-slant-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 44px;
+  width: min(44vw, 490px);
+  min-width: 320px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px clamp(20px, 3vw, 42px) 28px clamp(46px, 5.5vw, 76px);
+  z-index: 3;
+  animation: slantIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes slantIn {
+  from { opacity: 0; transform: translateX(36px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.jp-slant-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+/* Outer translucent speed-seam matching CTR's iconic double-slanted panel edge! */
+.jp-slant-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(8% 0, 100% 0, 100% 100%, 0% 100%);
+  background: linear-gradient(170deg, rgba(165, 20, 42, 0.42) 0%, rgba(235, 76, 56, 0.34) 100%);
+  pointer-events: none;
+}
+/* Main bold Japanese crimson-vermilion slanted panel with large soft checkered wave! */
+.jp-slant-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(13.5% 0, 100% 0, 100% 100%, 4.5% 100%);
+  background:
+    radial-gradient(ellipse 95% 65% at 78% 18%, rgba(255, 138, 102, 0.24) 0%, transparent 62%),
+    repeating-conic-gradient(rgba(255, 248, 240, 0.065) 0% 25%, transparent 0% 50%) 0 0 / 74px 74px,
+    linear-gradient(166deg, rgba(128, 14, 34, 0.92) 0%, rgba(196, 26, 48, 0.90) 48%, rgba(236, 86, 62, 0.88) 100%);
+  pointer-events: none;
+}
+.jp-slant-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 14px;
+  font-size: 92px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  color: rgba(255, 250, 240, 0.08);
+  transform: rotate(-8deg);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.jp-slant-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 100%;
+}
+
+.jp-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  background: #141226;
+  padding: 7px 16px;
+  transform: skewX(-12deg) rotate(-2deg);
+  border-left: 4px solid #ffd34e;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35);
+  margin-bottom: 4px;
+}
+.jp-panel-head b,
+.jp-panel-head span {
+  transform: skewX(12deg);
+}
+.jp-panel-head b {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fffaf0;
+}
+.jp-panel-head span {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd34e;
+  letter-spacing: 0.1em;
+}
+
+/* CTR-Style Tapered Skewed Trapezoid Menu Ribbons! */
+.jp-menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  align-items: stretch;
+}
+
+#ui button.jp-ribbon {
+  position: relative;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 15px 24px 15px 20px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(82, 10, 26, 0.56);
+  color: rgba(255, 232, 224, 0.78);
+  transform: skewX(-12deg) rotate(-3.5deg);
+  clip-path: polygon(0 10%, 100% 0%, 95% 100%, 2% 94%);
+  box-shadow: 0 3px 0 rgba(48, 4, 14, 0.34);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease, box-shadow 0.18s ease;
+}
+#ui button.jp-ribbon .jp-ribbon-in {
+  transform: skewX(12deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+#ui button.jp-ribbon .jp-r-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#ui button.jp-ribbon .jp-r-icon {
+  font-size: 20px;
+  line-height: 1;
+  width: 26px;
+  text-align: center;
+}
+#ui button.jp-ribbon .jp-r-label {
+  font-size: clamp(18px, 2.3vw, 23px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+#ui button.jp-ribbon .jp-r-sub {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+/* Active / Hovered Ribbon pops into bright Washi-White breaking past the double slanted seam! */
+#ui button.jp-ribbon.active,
+#ui button.jp-ribbon:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #f6efe4 78%, #e2d5c5 100%);
+  color: #161128;
+  transform: skewX(-12deg) rotate(-4.2deg) translateX(-26px) scale(1.10);
+  box-shadow:
+    0 5px 0 rgba(110, 14, 30, 0.65),
+    10px 14px 26px rgba(10, 6, 20, 0.48);
+  z-index: 4;
+}
+#ui button.jp-ribbon.active .jp-r-sub,
+#ui button.jp-ribbon:hover:not(:disabled) .jp-r-sub {
+  color: #c91e32;
+  opacity: 1;
+}
+
+/* Cup 1 / Cup 2 Slanted Tabs */
+.jp-cup-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  transform: skewX(-11deg);
+  margin-bottom: 2px;
+}
+#ui button.jp-cup-btn {
+  padding: 8px 8px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(20, 12, 32, 0.68);
+  color: rgba(255, 244, 238, 0.8);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.3);
+}
+#ui button.jp-cup-btn > span {
+  transform: skewX(11deg);
+  display: inline-block;
+}
+#ui button.jp-cup-btn.active {
+  background: linear-gradient(180deg, #fffaf0 0%, #f2e8d8 100%);
+  color: #161128;
+  box-shadow: 0 3px 0 #ffd34e, 3px 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Map Selection Skewed Stage Cards */
+.jp-map-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 275px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 12px 6px 22px;
+  margin-left: -22px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 250, 240, 0.3) transparent;
+}
+
+#ui button.jp-map-card {
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(20, 12, 32, 0.62);
+  color: rgba(255, 244, 238, 0.88);
+  transform: skewX(-11deg) rotate(-1.5deg);
+  box-shadow: 3px 4px 0 rgba(14, 8, 22, 0.34);
+  text-align: left;
+}
+#ui button.jp-map-card .jp-map-in {
+  transform: skewX(11deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 9px;
+}
+#ui button.jp-map-card .jp-map-thumb {
+  width: 46px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: rgba(10, 12, 24, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#ui button.jp-map-card.active .jp-map-thumb,
+#ui button.jp-map-card:hover:not(:disabled) .jp-map-thumb {
+  background: #141226;
+  border-color: rgba(20, 18, 38, 0.35);
+}
+#ui button.jp-map-card .jp-map-num {
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffd34e;
+  letter-spacing: 0.08em;
+  min-width: 30px;
+}
+#ui button.jp-map-card .jp-map-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#ui button.jp-map-card .jp-map-title {
+  font-size: 14px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui button.jp-map-card .jp-map-jp {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  opacity: 0.72;
+}
+#ui button.jp-map-card .jp-map-badge {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+#ui button.jp-map-card.active,
+#ui button.jp-map-card:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #f5efe3 100%);
+  color: #161128;
+  transform: skewX(-11deg) rotate(-2deg) translateX(-12px) scale(1.03);
+  box-shadow: 0 3px 0 #ffd34e, 6px 8px 18px rgba(10, 6, 20, 0.45);
+}
+#ui button.jp-map-card.active .jp-map-num,
+#ui button.jp-map-card:hover:not(:disabled) .jp-map-num {
+  color: #d41f35;
+}
+#ui button.jp-map-card.active .jp-map-jp,
+#ui button.jp-map-card:hover:not(:disabled) .jp-map-jp {
+  color: #554868;
+  opacity: 1;
+}
+
+.jp-map-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+#ui button.jp-cta {
+  flex: 1;
+  padding: 13px 18px;
+  border-radius: 2px;
+  border: none;
+  background: linear-gradient(180deg, #ffe259 0%, #ff9d1c 100%);
+  color: #161128;
+  font-size: 15px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: skewX(-12deg) rotate(-1.5deg);
+  box-shadow: 0 4px 0 #8a4300, 5px 8px 18px rgba(0, 0, 0, 0.42);
+}
+#ui button.jp-cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff08a 0%, #ffb129 100%);
+  transform: skewX(-12deg) rotate(-1.5deg) translateY(-2px);
+}
+#ui button.jp-cta > span { transform: skewX(12deg); display: inline-flex; align-items: center; gap: 6px; }
+
+#ui button.jp-back-btn {
+  padding: 12px 16px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(20, 16, 36, 0.85);
+  color: #fffaf0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: skewX(-12deg) rotate(-1.5deg);
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
+}
+#ui button.jp-back-btn > span { transform: skewX(12deg); display: inline-flex; align-items: center; gap: 5px; }
+#ui button.jp-back-btn:hover:not(:disabled) {
+  background: #fffaf0;
+  color: #161128;
+}
+
+/* Full-Width CTR-Style Translucent Two-Layer Washi-White Bottom Action Strip */
+.jp-bottom-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: linear-gradient(180deg, rgba(255, 252, 246, 0.94) 0%, rgba(244, 238, 228, 0.96) 100%);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--sr) 0 var(--sl);
+  gap: 12px;
+  z-index: 5;
+  pointer-events: auto;
+  box-shadow: 0 -6px 0 rgba(255, 252, 246, 0.34), 0 -10px 20px rgba(0, 0, 0, 0.22);
+}
+
+.jp-prompts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #1b1530;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.jp-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.jp-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  background: #161128;
+  color: #fffaf0;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 3px;
+  transform: skewX(-10deg);
+}
+
+.jp-bottom-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#ui button.jp-foot-btn {
+  padding: 5px 11px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(22, 17, 40, 0.22);
+  background: rgba(22, 17, 40, 0.06);
+  color: #161128;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  transform: skewX(-10deg);
+}
+#ui button.jp-foot-btn > span { transform: skewX(10deg); display: inline-block; }
+#ui button.jp-foot-btn:hover:not(:disabled) {
+  background: #161128;
+  color: #fffaf0;
+  border-color: #161128;
+}
+#ui button.jp-foot-btn.notify {
+  background: #e62e3d;
+  border-color: #e62e3d;
+  color: #fffaf0;
+}
+
+/* ---------- CTR-Inspired Japanese Arcade Modals (Zero backdrop-filter!) ---------- */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 8, 22, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  pointer-events: auto;
+  z-index: 20;
+  animation: fadeBg 0.16s ease-out;
+}
+@keyframes fadeBg {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-panel {
+  width: min(560px, 95vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  border-radius: 3px;
+  padding: 20px 22px 20px;
+  border: 3px solid #141226;
+  outline: 2px solid rgba(255, 250, 240, 0.24);
+  background:
+    radial-gradient(ellipse 90% 60% at 82% 14%, rgba(255, 146, 108, 0.22) 0%, transparent 62%),
+    repeating-conic-gradient(rgba(255, 248, 240, 0.06) 0% 25%, transparent 0% 50%) 0 0 / 56px 56px,
+    linear-gradient(156deg, #7d0d22 0%, #bf1930 50%, #e14b36 100%);
+  box-shadow:
+    0 5px 0 #141226,
+    10px 12px 0 rgba(10, 6, 20, 0.58),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 250, 240, 0.32) transparent;
+  animation: modalIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.modal-panel.jp-modal-fail {
+  background:
+    radial-gradient(ellipse 90% 60% at 82% 14%, rgba(255, 86, 72, 0.18) 0%, transparent 62%),
+    repeating-conic-gradient(rgba(255, 248, 240, 0.045) 0% 25%, transparent 0% 50%) 0 0 / 56px 56px,
+    linear-gradient(156deg, #1d1430 0%, #581228 52%, #9c1a2e 100%);
+}
+.modal-panel.jp-modal-compact {
+  width: min(410px, 93vw);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.jp-modal-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  font-size: 76px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  color: rgba(255, 250, 240, 0.08);
+  transform: rotate(-7deg);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 0;
+  line-height: 1;
+}
+
+.jp-modal-body {
+  position: relative;
+  z-index: 2;
+}
+
+/* Skewed Indigo Ink Header Banner matching Title & Garage headers! */
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #141226;
+  border-left: 6px solid #ffd34e;
+  border-bottom: 3px solid #ffd34e;
+  padding: 10px 16px 10px 15px;
+  margin: -4px 4px 14px -4px;
+  transform: skewX(-10deg) rotate(-1.2deg);
+  box-shadow: 6px 6px 0 rgba(10, 6, 20, 0.45);
+}
+.modal-head.fail {
+  border-left-color: #ff3b47;
+  border-bottom-color: #ff3b47;
+}
+.modal-head-left {
+  transform: skewX(10deg);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.modal-head-right {
+  transform: skewX(10deg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.modal-eyebrow {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ffd34e;
+}
+.modal-head.fail .modal-eyebrow {
+  color: #ff7b82;
+}
+.modal-title {
+  font-size: clamp(19px, 3vw, 24px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.05;
+  color: #fffaf0;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+.modal-title.win { color: #ffe259; }
+.modal-title.fail { color: #ff636c; }
+
+.jp-coin-tag {
+  background: linear-gradient(180deg, #fffdf8 0%, #f1e7d7 100%);
+  color: #161128;
+  border: 2px solid #ffd34e;
+  border-radius: 2px;
+  padding: 4px 11px;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+#ui button.modal-close {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 2px !important;
+  border: none !important;
+  background: #fffaf0 !important;
+  color: #161128 !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  box-shadow: 3px 3px 0 #e62e3d !important;
+}
+#ui button.modal-close:hover:not(:disabled) {
+  background: #ffd34e !important;
+  color: #161128 !important;
+}
+
+/* Segmented Tabs (kept for compatibility, styled in Japanese Arcade look) */
+.tab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  transform: skewX(-10deg);
+  margin-bottom: 12px;
+}
+#ui button.tab-btn {
+  padding: 8px 10px !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: 2px !important;
+  border: none !important;
+  background: rgba(20, 14, 34, 0.78) !important;
+  color: rgba(255, 246, 238, 0.8) !important;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.34);
+}
+#ui button.tab-btn > span {
+  transform: skewX(10deg);
+  display: inline-block;
+}
+#ui button.tab-btn.active {
+  background: linear-gradient(180deg, #fffdf8 0%, #f1e7d7 100%) !important;
+  color: #161128 !important;
+  box-shadow: 0 3px 0 #ffd34e, 3px 4px 10px rgba(0, 0, 0, 0.35) !important;
+  transform: none !important;
+}
+
+.tab-body {
+  animation: tabReveal 0.18s ease-out;
+}
+@keyframes tabReveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Paint Swatch Cards & Upgrade Pips */
+.paint-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+.pips {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.pip {
+  width: 14px;
+  height: 4px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.pip.on { background: #ffd34e; }
+#ui button.g-item.selected .pip,
+#ui button.g-item:hover:not(:disabled) .pip {
+  background: rgba(22, 17, 40, 0.18);
+}
+#ui button.g-item.selected .pip.on,
+#ui button.g-item:hover:not(:disabled) .pip.on {
+  background: #e62e3d;
+}
+
+/* Summary: Washi Cream Medal Placard + Hanko Stamp */
+.medal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f0e6d6 100%);
+  color: #161128;
+  border: 2px solid #141226;
+  border-left: 6px solid #ffd34e;
+  border-radius: 2px;
+  padding: 10px 14px;
+  margin: 0 3px 12px;
+  transform: skewX(-8deg);
+  box-shadow: 5px 5px 0 rgba(10, 6, 20, 0.42);
+}
+.medal-banner-in {
+  transform: skewX(8deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.medal-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.medal-icon {
+  font-size: 30px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.medal-text b {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #161128;
+}
+.medal-text small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f4662;
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+.jp-hanko {
+  flex-shrink: 0;
+  border: 2.5px solid #c91e32;
+  color: #c91e32;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  border-radius: 2px;
+  transform: rotate(-5deg);
+  background: rgba(201, 30, 50, 0.06);
+}
+
+/* Pachinko / Matsuri VIP Tip Bonus Reel */
+.reel-wrap {
+  background: #141226;
+  border: 2px solid #ffd34e;
+  border-radius: 2px;
+  padding: 10px 8px 12px;
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 5px 5px 0 rgba(10, 6, 20, 0.46);
+}
+.reel-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd34e;
+  margin-bottom: 8px;
+}
+.reel-viewport {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+  background: rgba(8, 6, 18, 0.65);
+  border-top: 1px solid rgba(255, 250, 240, 0.14);
+  border-bottom: 1px solid rgba(255, 250, 240, 0.14);
+}
+.reel-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #ff3b47;
+  z-index: 4;
+  box-shadow: 0 0 8px rgba(255, 59, 71, 0.8);
+}
+.reel-needle::before,
+.reel-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+}
+.reel-needle::before {
+  top: 0;
+  border-top: 7px solid #ffd34e;
+}
+.reel-needle::after {
+  bottom: 0;
+  border-bottom: 7px solid #ffd34e;
+}
+.reel-track {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: absolute;
+  top: 4px;
+  left: 0;
+  will-change: transform;
+}
+.reel-tile {
+  width: 104px;
+  height: 54px;
+  flex: none;
+  border-radius: 2px;
+  border: 2px solid rgba(255, 250, 240, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #211d3a;
+  font-size: 16px;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: #fffaf0;
+}
+.reel-tile.rare {
+  border-color: #38e0ff;
+  background: linear-gradient(180deg, #16304c 0%, #101e36 100%);
+  color: #38e0ff;
+}
+.reel-tile.jackpot {
+  border-color: #fffaf0;
+  background: linear-gradient(180deg, #ffe259 0%, #ff9d1c 100%);
+  color: #161128;
+}
+.reel-tile small {
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(255, 250, 240, 0.65);
+}
+.reel-tile.jackpot small {
+  color: #7c2400;
+}
+
+/* Skewed Indigo Telemetry Tiles */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 0 3px 12px;
+}
+.stat-tile {
+  background: rgba(18, 15, 34, 0.94);
+  border-left: 4px solid #ffd34e;
+  border-bottom: 2px solid rgba(255, 250, 240, 0.16);
+  border-radius: 2px;
+  padding: 9px 8px;
+  text-align: center;
+  transform: skewX(-8deg);
+  box-shadow: 4px 4px 0 rgba(10, 6, 20, 0.4);
+}
+.stat-tile-in {
+  transform: skewX(8deg);
+}
+.stat-tile small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 242, 232, 0.72);
+  margin-bottom: 2px;
+}
+.stat-tile b {
+  font-size: 17px;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: #fffaf0;
+}
+.stat-new-tag {
+  display: inline-block;
+  background: #e62e3d;
+  color: #fffaf0;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 2px;
+  margin-left: 3px;
+  vertical-align: middle;
+}
+
+/* Washi Cream-White Unlock & Mission Progress Strips */
+.unlock-bar-box {
+  background: linear-gradient(180deg, #fffdf9 0%, #f0e6d6 100%);
+  color: #161128;
+  border: 2px solid #141226;
+  border-left: 5px solid #e62e3d;
+  border-radius: 2px;
+  padding: 9px 13px;
+  margin: 0 3px 10px;
+  font-size: 12px;
+  transform: skewX(-7deg);
+  box-shadow: 4px 4px 0 rgba(10, 6, 20, 0.38);
+}
+.unlock-bar-in {
+  transform: skewX(7deg);
+}
+.unlock-bar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #4b415e;
+  font-weight: 700;
+}
+.unlock-bar-row b {
+  color: #161128;
+  font-weight: 900;
+  font-style: italic;
+}
+.unlock-badge-ready {
+  background: #e62e3d;
+  color: #fffaf0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+.unlock-bar-track {
+  margin-top: 6px;
+  height: 7px;
+  background: #141226;
+  border-radius: 1px;
+  overflow: hidden;
+  padding: 1px;
+}
+.unlock-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e62e3d 0%, #ffd34e 100%);
+}
+
+/* Japanese Arcade Modal Action Buttons */
+.modal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+#ui button.jp-m-btn {
+  padding: 10px 13px;
+  border-radius: 2px;
+  border: none;
+  background: #141226;
+  color: #fffaf0;
+  font-size: 11.5px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  transform: skewX(-11deg);
+  box-shadow: 3px 4px 0 rgba(10, 6, 20, 0.45);
+}
+#ui button.jp-m-btn > span {
+  transform: skewX(11deg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#ui button.jp-m-btn:hover:not(:disabled) {
+  background: #fffaf0;
+  color: #161128;
+  box-shadow: 0 3px 0 #ffd34e, 4px 5px 0 rgba(10, 6, 20, 0.45);
+  transform: skewX(-11deg) translateY(-2px);
+}
+#ui button.jp-m-btn.washi {
+  background: linear-gradient(180deg, #ffffff 0%, #f1e7d7 100%);
+  color: #161128;
+  box-shadow: 0 3px 0 #ffd34e, 4px 5px 0 rgba(10, 6, 20, 0.42);
+}
+#ui button.jp-m-btn.washi:hover:not(:disabled) {
+  background: #fffaf0;
+  box-shadow: 0 4px 0 #e62e3d, 5px 6px 0 rgba(10, 6, 20, 0.48);
+}
+#ui button.jp-m-btn .ad-badge {
+  background: #e62e3d;
+  color: #fffaf0;
+  font-style: normal;
+  border-radius: 2px;
+  padding: 2px 5px;
+}
+#ui button.jp-m-cta {
+  padding: 11px 18px;
+  border-radius: 2px;
+  border: none;
+  background: linear-gradient(180deg, #ffe259 0%, #ff9d1c 100%);
+  color: #161128;
+  font-size: 13px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: skewX(-11deg);
+  box-shadow: 0 4px 0 #8a4300, 5px 6px 0 rgba(10, 6, 20, 0.45);
+}
+#ui button.jp-m-cta > span {
+  transform: skewX(11deg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#ui button.jp-m-cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff08a 0%, #ffb129 100%);
+  transform: skewX(-11deg) translateY(-2px);
+}
+
+/* Pause Stack (Slanted Japanese Ribbons) */
+.jp-pause-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 4px 2px;
+}
+.jp-pause-stack button {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Missions Summary Pill */
+.jp-mission-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(18, 15, 34, 0.9);
+  border-left: 4px solid #ffd34e;
+  padding: 6px 12px;
+  margin: 0 0 12px 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 246, 238, 0.85);
+  transform: skewX(-8deg);
+  box-shadow: 3px 3px 0 rgba(10, 6, 20, 0.35);
+}
+.jp-mission-meta > span {
+  transform: skewX(8deg);
+}
+
+/* 7-Day Daily Paycheck Stamps */
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+.daily-cell {
+  background: rgba(18, 15, 34, 0.92);
+  border: 2px solid rgba(255, 250, 240, 0.16);
+  border-radius: 2px;
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 12px;
+  color: #fffaf0;
+  transform: skewX(-6deg);
+  box-shadow: 3px 4px 0 rgba(10, 6, 20, 0.36);
+}
+.daily-cell-in {
+  transform: skewX(6deg);
+}
+.daily-cell.active {
+  background: linear-gradient(180deg, #ffe259 0%, #ff9d1c 100%);
+  border-color: #fffaf0;
+  color: #161128;
+  box-shadow: 0 3px 0 #8a4300, 4px 5px 0 rgba(10, 6, 20, 0.45);
+}
+.daily-cell.done {
+  opacity: 0.48;
+}
+.daily-cell.day7 {
+  grid-column: span 2;
+}
+
+/* Japanese Leaderboard Rows */
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  border-radius: 2px;
+  background: rgba(18, 15, 34, 0.88);
+  border-left: 4px solid rgba(255, 250, 240, 0.24);
+  margin: 0 3px 6px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fffaf0;
+  transform: skewX(-7deg);
+  box-shadow: 3px 3px 0 rgba(10, 6, 20, 0.35);
+}
+.lb-row-in {
+  transform: skewX(7deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.lb-row.top3 {
+  border-left-color: #ffd34e;
+}
+.lb-row.me {
+  background: linear-gradient(180deg, #fffdf9 0%, #f0e6d6 100%);
+  border-left: 5px solid #e62e3d;
+  color: #161128;
+  box-shadow: 0 3px 0 #ffd34e, 4px 5px 0 rgba(10, 6, 20, 0.4);
+}
+.lb-rank {
+  display: inline-block;
+  min-width: 28px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffd34e;
+}
+.lb-row.me .lb-rank {
+  color: #c91e32;
+}
+.lb-score {
+  color: #ffd34e;
+  font-weight: 900;
+  font-style: italic;
+}
+.lb-row.me .lb-score {
+  color: #161128;
+}
+
+/* Skewed Japanese Arcade Toast (Matches menu ribbons!) */
+.toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  background: #141226;
+  border-left: 5px solid #e62e3d;
+  border-bottom: 3px solid #ffd34e;
+  border-radius: 2px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #fffaf0;
+  box-shadow: 5px 5px 0 rgba(10, 6, 20, 0.45);
+  white-space: nowrap;
+  z-index: 30;
+  animation: toastSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes toastSlide {
+  from { opacity: 0; transform: translateX(-50%) skewX(-10deg) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) skewX(-10deg) translateY(0); }
+}
+
+/* ---------- CTR-Inspired Japanese 3D Showroom Garage UI ---------- */
+.garage-screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.garage-left {
+  position: absolute;
+  top: var(--st);
+  left: var(--sl);
+  bottom: 56px;
+  width: min(52vw, 560px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* CTR-Style Top-Left Hanging 7-Segment Stat Badge! */
+.g-badge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin-left: 16px;
+  animation: fadeDown 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.g-badge-head {
+  background: #141226;
+  border-left: 5px solid #e62e3d;
+  padding: 7px 18px 7px 14px;
+  transform: skewX(-11deg) rotate(-1.5deg);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.g-badge-head-in {
+  transform: skewX(11deg);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.g-badge-head-in span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffd34e;
+  text-transform: uppercase;
+}
+.g-badge-head-in strong {
+  font-size: 17px;
+  font-weight: 900;
+  font-style: italic;
+  color: #fffaf0;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.g-stat-card {
+  background: linear-gradient(180deg, #fdfaf3 0%, #ede6d8 100%);
+  color: #161128;
+  padding: 9px 14px;
+  margin-left: 10px;
+  margin-top: -2px;
+  transform: skewX(-11deg) rotate(-1.5deg);
+  border: 2px solid #141226;
+  box-shadow: 5px 6px 0 rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 215px;
+}
+.g-stat-row {
+  transform: skewX(11deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.g-stat-row span {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #161128;
+  min-width: 48px;
+}
+.g-seg-bar {
+  display: flex;
+  gap: 3px;
+}
+.g-seg {
+  width: 15px;
+  height: 9px;
+  background: #2b293b;
+  border: 1.5px solid #141226;
+}
+.g-seg.on { background: #26c46a; }
+.g-seg.on.hi { background: #f5b82e; }
+
+.garage-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 44px;
+  width: min(41vw, 430px);
+  min-width: 300px;
+  padding: 20px clamp(16px, 2.2vw, 30px) 16px clamp(42px, 4.5vw, 62px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: auto;
+  z-index: 3;
+  animation: drawerIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes drawerIn {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.garage-drawer-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.jp-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  transform: skewX(-11deg);
+}
+#ui button.jp-tab-btn {
+  padding: 8px 6px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(20, 12, 32, 0.62);
+  color: rgba(255, 244, 238, 0.78);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.28);
+}
+#ui button.jp-tab-btn > span { transform: skewX(11deg); display: inline-block; }
+#ui button.jp-tab-btn.active {
+  background: #fffaf0;
+  color: #161128;
+  box-shadow: 0 3px 0 #ffd34e, 3px 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.garage-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 4px 20px;
+  margin-left: -20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 250, 240, 0.28) transparent;
+}
+
+#ui button.g-item {
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px;
+  padding: 10px 14px !important;
+  border-radius: 2px !important;
+  background: rgba(20, 12, 32, 0.60) !important;
+  border: none !important;
+  color: rgba(255, 244, 238, 0.90) !important;
+  transform: skewX(-11deg) rotate(-1.2deg);
+  box-shadow: 3px 4px 0 rgba(14, 8, 22, 0.32);
+  text-align: left;
+}
+#ui button.g-item .g-item-in {
+  transform: skewX(11deg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+}
+#ui button.g-item:hover:not(:disabled),
+#ui button.g-item.selected {
+  background: linear-gradient(180deg, #ffffff 0%, #f5efe3 100%) !important;
+  color: #161128 !important;
+  transform: skewX(-11deg) rotate(-1.8deg) translateX(-10px) scale(1.03);
+  box-shadow: 0 3px 0 #ffd34e, 6px 8px 18px rgba(10, 6, 20, 0.45);
+}
+.g-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.g-item-name {
+  font-size: 13px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.g-item-sub {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+.g-item-badge {
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffd34e;
+  white-space: nowrap;
+}
+#ui button.g-item.selected .g-item-badge,
+#ui button.g-item:hover:not(:disabled) .g-item-badge {
+  color: #c91e32;
+}
+.g-item-badge.owned { color: #34d399; }
+#ui button.g-item.selected .g-item-badge.owned,
+#ui button.g-item:hover:not(:disabled) .g-item-badge.owned {
+  color: #0e8a4d;
+}
+.g-item-badge.muted { opacity: 0.65; color: inherit; }
+
+.garage-footer {
+  border-top: 2px solid rgba(255, 250, 240, 0.22);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.garage-footer-meta b {
+  font-size: 14px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fffaf0;
+}
+
+/* ---------- Live 3D Cinematic Showcase Tutorial Overlay ---------- */
+.tut-screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  z-index: 6;
+}
+
+.tut-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--sr) 14px var(--sl);
+  background: linear-gradient(180deg, rgba(12, 10, 24, 0.86) 0%, rgba(12, 10, 24, 0) 100%);
+  pointer-events: auto;
+}
+
+.tut-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #141226;
+  border-left: 5px solid #e62e3d;
+  padding: 6px 16px 6px 12px;
+  transform: skewX(-12deg);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38);
+}
+.tut-live-badge-in {
+  transform: skewX(12deg);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fffaf0;
+}
+.tut-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3b47;
+  box-shadow: 0 0 10px #ff3b47;
+  animation: tutPulse 1s ease-in-out infinite;
+}
+@keyframes tutPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.tut-chapters {
+  display: flex;
+  gap: 6px;
+}
+#ui button.tut-chap-pill {
+  padding: 5px 12px;
+  border-radius: 2px;
+  border: none;
+  background: rgba(20, 16, 36, 0.72);
+  color: rgba(255, 244, 236, 0.7);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  transform: skewX(-12deg);
+}
+#ui button.tut-chap-pill > span { transform: skewX(12deg); display: inline-block; }
+#ui button.tut-chap-pill.active {
+  background: #fffaf0;
+  color: #161128;
+  box-shadow: 0 3px 0 #e62e3d;
+}
+
+.tut-bottom-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 46px;
+  pointer-events: none;
+}
+
+.tut-caption-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 var(--sr) 0 var(--sl);
+  gap: 16px;
+}
+
+.tut-card {
+  max-width: min(520px, 84vw);
+  background: linear-gradient(155deg, rgba(16, 14, 34, 0.94) 0%, rgba(30, 18, 46, 0.92) 100%);
+  border-left: 6px solid #e62e3d;
+  border-bottom: 4px solid #ffd34e;
+  padding: 14px 22px 15px 18px;
+  transform: skewX(-10deg) rotate(-1deg);
+  box-shadow: 8px 10px 0 rgba(0, 0, 0, 0.42);
+  animation: tutCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tutCardIn {
+  from { opacity: 0; transform: skewX(-10deg) rotate(-1deg) translateY(14px); }
+  to { opacity: 1; transform: skewX(-10deg) rotate(-1deg) translateY(0); }
+}
+.tut-card-in {
+  transform: skewX(10deg);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tut-eyebrow {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #ffd34e;
+  text-transform: uppercase;
+}
+.tut-title {
+  font-size: clamp(19px, 2.8vw, 26px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fffaf0;
+  line-height: 1.05;
+}
+.tut-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(255, 246, 238, 0.86);
+  font-weight: 500;
+}
+
+/* Live Pulsing Keycap Visualizer synced to the AI Pro-Drift car! */
+.tut-live-keys {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tut-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 5px 11px;
+  background: rgba(255, 250, 240, 0.12);
+  border: 1.5px solid rgba(255, 250, 240, 0.3);
+  color: rgba(255, 250, 240, 0.65);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border-radius: 3px;
+  transition: background 0.1s ease, color 0.1s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+.tut-key.lit {
+  background: #ffd34e;
+  border-color: #fffaf0;
+  color: #161128;
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 4px 12px rgba(255, 211, 78, 0.55);
+}
+.tut-key.lit.drift {
+  background: #ff4d3d;
+  color: #fffaf0;
+  box-shadow: 0 4px 14px rgba(255, 77, 61, 0.65);
+}
+.tut-key.lit.nitro {
+  background: #38e0ff;
+  color: #0b1628;
+  box-shadow: 0 4px 14px rgba(56, 224, 255, 0.65);
+}
+
+.tut-progress-rail {
+  width: 100%;
+  height: 4px;
+  background: rgba(22, 17, 40, 0.22);
+  position: relative;
+}
+.tut-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #e62e3d 0%, #ffd34e 100%);
+  transition: width 0.08s linear;
+}
+
+/* Progression & Campaign Gating Polish */
+#ui button.jp-map-card.locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+  background: rgba(14, 10, 24, 0.54);
+}
+#ui button.jp-map-card.locked .jp-map-num {
+  color: rgba(255, 244, 238, 0.48);
+}
+#ui button.jp-map-card.locked .jp-map-jp {
+  color: #ffb4be;
+  opacity: 0.92;
+}
+.jp-ready-tag {
+  display: inline-block;
+  background: #ffd34e;
+  color: #161128;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 2px;
+  box-shadow: 0 2px 0 rgba(180, 95, 10, 0.55);
+}
+#ui button.jp-m-btn.upgrade-ready {
+  background: linear-gradient(180deg, #ffd34e 0%, #f59e0b 100%);
+  color: #161128;
+  box-shadow: 0 3px 0 #92400e, 3px 4px 0 rgba(10, 6, 20, 0.45);
+}
+.medal-promo-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  background: #ffd34e;
+  color: #161128;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.stage-unlock-banner {
+  background: linear-gradient(90deg, #1a1432 0%, #3a1946 100%);
+  border: 2px solid #ffd34e;
+  border-left: 6px solid #ffd34e;
+  border-radius: 2px;
+  padding: 8px 13px;
+  margin: 0 3px 10px;
+  transform: skewX(-7deg);
+  box-shadow: 4px 4px 0 rgba(10, 6, 20, 0.42);
+}
+.stage-unlock-banner.cup2 {
+  background: linear-gradient(90deg, #7c1328 0%, #c91e32 52%, #b45309 100%);
+  border-color: #ffe78a;
+}
+.stage-unlock-in {
+  transform: skewX(7deg);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stage-unlock-in span {
+  color: #ffd34e;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.stage-unlock-in b {
+  color: #fffaf0;
+  font-size: 12.5px;
+  font-weight: 900;
+  font-style: italic;
+}
+.sum-contracts-box {
+  background: rgba(16, 12, 30, 0.72);
+  border: 1.5px solid rgba(255, 211, 78, 0.35);
+  border-radius: 2px;
+  padding: 8px 11px;
+  margin: 0 3px 8px;
+  transform: skewX(-7deg);
+}
+.sum-contracts-in {
+  transform: skewX(7deg);
+}
+.sum-contract-done {
+  color: #ffd34e;
+  font-size: 11px;
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+.sum-contracts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sum-contract-chip {
+  background: rgba(255, 250, 240, 0.08);
+  border-radius: 2px;
+  padding: 5px 7px;
+}
+.sum-contract-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 10px;
+  color: rgba(255, 244, 238, 0.88);
+  font-weight: 700;
+}
+.sum-contract-top span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sum-contract-top b {
+  color: #ffd34e;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.sum-contract-bar {
+  margin-top: 4px;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.sum-contract-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #e62e3d 0%, #ffd34e 100%);
+}
+
+/* Mobile Responsive Layout */
+@media (max-width: 860px) {
+  .sum-contracts-grid { grid-template-columns: 1fr; gap: 5px; }
+  .hud-center { width: min(210px, 40vw); }
+  .pill.rival-pill { display: none !important; }
+  .hud-bottom-left { bottom: calc(var(--sb) + 78px); }
+  .hud-minimap {
+    top: calc(var(--st) + 46px);
+    bottom: auto;
+    right: var(--sr);
+    transform: scale(0.84);
+    transform-origin: top right;
+  }
+  .cue-ribbon { bottom: calc(var(--sb) + 80px); width: min(360px, 86vw); }
+  .arc-hud { bottom: clamp(138px, 21vh, 178px); width: min(440px, 96vw); height: 150px; }
+  .arc-side { width: 92px; height: 150px; }
+  .jp-hero-left { width: calc(100vw - 32px); bottom: auto; }
+  .jp-stage-nameplate { display: none; }
+  .jp-slant-panel, .garage-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: 100%;
+    min-width: 0;
+    max-height: 50vh;
+    padding: 18px 16px 14px;
+  }
+  .jp-slant-bg { clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 100%); }
+  .g-stat-card { display: none; }
+  .jp-prompts { display: none; }
+}

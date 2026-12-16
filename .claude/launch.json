@@ -1,0 +1,115 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "yeet-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yeet-and-upgrade",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "yeet-dist",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yeet-and-upgrade",
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4175",
+        "--strictPort"
+      ],
+      "port": 4175
+    },
+    {
+      "name": "yeet-early",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yeet-and-upgrade",
+        "exec",
+        "--",
+        "vite",
+        "games/yeet-and-upgrade/early-version",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "yeet-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yeet-and-upgrade",
+        "run",
+        "preview",
+        "--",
+        "--host",
+        "--port",
+        "4180",
+        "--strictPort",
+        "--outDir",
+        "phone-test"
+      ],
+      "port": 4180
+    },
+    {
+      "name": "plunger-test",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/plunger-test",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "yoink-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yoink-that-cow",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "yoink-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "games/yoink-that-cow",
+        "run",
+        "preview",
+        "--",
+        "--host",
+        "--port",
+        "4190",
+        "--strictPort"
+      ],
+      "port": 4190
+    }
+  ]
+}

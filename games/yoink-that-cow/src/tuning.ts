@@ -1,0 +1,44 @@
+import type { Kind } from './rules/orders.ts';
+
+/** Every number worth tuning. */
+export const VIEW = { fov: 52, zoom: 20, portraitFov: 62 };
+export const FIELD = {
+  eye: [0, 8, 0] as const,
+  pen: { x: -1.5, z: -16, hw: 7, hd: 4 },
+  /** Trees in the field: plungers hit them, giraffes hide behind them. */
+  cover: [[-22, -66, 1.15], [17, -72, 1.2], [-6, -90, 1.35], [28, -94, 1.3], [-31, -92, 1.3], [9, -104, 1.2]] as const,
+  hay: [[-24, -48], [20, -60], [-9, -86], [30, -92]] as const,
+  barn: [46, -120, -0.3] as const,
+  /** The ground lifts a little here, to hide where the 3D field ends and the painting begins. */
+  rim: 140,
+};
+export const BACKDROP = { radius: 235, degrees: 99, foot: -6.2, height: 1 };
+export const GRASS = { near: 900, far: 2600, flowers: 190 };
+/** The gun and the yank. Aim is kinder on a touch screen. */
+export const GUN = { speed: 135, reach: 175, forgive: { mouse: 0.2, touch: 0.45 }, forgivePerM: { mouse: 0.006, touch: 0.011 }, letGo: 2.2, touchZoom: 28 };
+/** How many of each are in the field, by order number. */
+export const CROWD: Record<Kind, (level: number) => number> = {
+  chicken: () => 4, cow: () => 4, pig: (l) => (l >= 2 ? 3 : 2), giraffe: () => 3,
+  skunk: (l) => Math.min(5, 1 + l), goat: (l) => (l >= 5 ? 3 : l >= 3 ? 2 : l >= 2 ? 1 : 0), bull: (l) => (l >= 6 ? 2 : l >= 4 ? 1 : 0), alien: (l) => (l >= 3 ? 2 : 1),
+};
+/** Metres the camera shows around a hooked animal, and how hard it hits the ground. */
+export const CLOSE: Record<Kind, number> = { chicken: 5, skunk: 6, pig: 8, goat: 9, cow: 10, giraffe: 13, bull: 12, alien: 10 };
+export const WEIGHT: Record<Kind, number> = { chicken: 0.35, skunk: 0.4, pig: 0.7, goat: 0.75, cow: 0.9, giraffe: 1, bull: 1, alien: 0.85 };
+/** Coins and power-ups: never more than one line and one power-up at a time. Seconds of round time. */
+export const PICKUP = {
+  first: 10, gap: [12, 18] as const, life: 8, clocks: 2, gold: 1 / 3, clock: 5, bell: 5, hay: 12,
+  coinFirst: 5, coinEvery: 10, coinLife: 8, line: 5, coin: 4, lineBonus: 10, goldTimes: 5,
+  /** Where they hang: how far from the lookout, and how high (coins above the grass, power-ups on it). */ zone: [36, 74] as const, coinUp: [2.4, 5] as const, coinGap: 2.6,
+  /** Hit sizes in metres, before the touch-screen kindness. */ coinR: 1.05, powerR: 1.35,
+};
+/** Hops that make timing matter, from this order on: height in metres, seconds between hops, and the squash before each one. Cows, giraffes, skunks and bulls stay on the ground. */
+export const JUMP: Partial<Record<Kind, { from: number; height: number; every: readonly [number, number] }>> = {
+  chicken: { from: 3, height: 1.5, every: [2.2, 4.5] }, pig: { from: 4, height: 1.1, every: [2.8, 5.5] }, goat: { from: 4, height: 1.6, every: [2.5, 5] },
+};
+export const SQUASH = 0.32;
+/** Moon Farm's fishbowl helmets: radius, and how far up and forward of the head bone the bowl's middle sits, in metres. */
+export const HELM: Record<Kind, readonly [number, number, number]> = { chicken: [0.38, 0.2, 0.05], pig: [0.58, 0.08, 0.26], cow: [0.72, 0.15, 0.3], giraffe: [0.78, 0.32, 0.15], skunk: [0.42, 0.12, 0.12], goat: [0.55, 0.15, 0.15], bull: [0.78, 0.18, 0.22], alien: [0.76, 0.18, 0.3] };
+/** How often the joke sounds come: share of right landings that end in birds, a cuckoo or a wobble. */
+export const FUNNY = { dazed: 0.35 };
+/** Weak devices: judge 90 frames at a time; if one in ten takes longer than slowFrame seconds, give up a look, then wait settle seconds. */
+export const QUALITY = { frames: 90, slowFrame: 1 / 45, settle: 2.5, sharp: 1.75, grass: 0.45 };

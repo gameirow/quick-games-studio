@@ -1,0 +1,215 @@
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #1d1b2e;
+  font-weight: 800;
+}
+#ui * { box-sizing: border-box; }
+#ui button {
+  pointer-events: auto;
+  font: inherit;
+  font-weight: 900;
+  border: 3px solid #1d1b2e;
+  border-radius: 14px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #1d1b2e;
+  transition: transform 0.06s;
+  touch-action: manipulation;
+}
+#ui button:active { transform: translateY(3px); box-shadow: 0 1px 0 #1d1b2e; }
+#ui button:disabled { opacity: 0.45; cursor: default; }
+
+.hidden { display: none !important; }
+
+.topbar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cash {
+  background: #fff46b;
+  border: 3px solid #1d1b2e;
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-size: clamp(18px, 3.2vmin, 26px);
+  box-shadow: 0 4px 0 #1d1b2e;
+}
+.spacer { flex: 1; }
+.iconbtn {
+  background: #ffffff;
+  width: clamp(44px, 7vmin, 56px);
+  height: clamp(44px, 7vmin, 56px);
+  font-size: clamp(20px, 3.4vmin, 26px);
+  padding: 0;
+  position: relative;
+}
+.shopbtn {
+  background: #4ade80;
+  padding: 8px 16px;
+  font-size: clamp(16px, 3vmin, 22px);
+  position: relative;
+}
+.badge {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  background: #ef4444;
+  color: #fff;
+  border: 3px solid #1d1b2e;
+  border-radius: 999px;
+  min-width: 26px;
+  height: 26px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  animation: pulse 0.9s infinite;
+}
+@keyframes pulse { 50% { transform: scale(1.18); } }
+
+.bottombar {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.unlock {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid #1d1b2e;
+  border-radius: 14px;
+  padding: 6px 10px;
+  font-size: clamp(13px, 2.4vmin, 17px);
+}
+.unlock .row { display: flex; justify-content: space-between; gap: 8px; }
+.bar {
+  margin-top: 4px;
+  height: 14px;
+  border: 2px solid #1d1b2e;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+.bar > div { height: 100%; background: linear-gradient(90deg, #f97316, #facc15); width: 0%; transition: width 0.4s; }
+
+.coffee {
+  background: #a16207;
+  color: #fff;
+  padding: 8px 14px;
+  font-size: clamp(14px, 2.6vmin, 18px);
+}
+.adtag {
+  display: inline-block;
+  background: #1d1b2e;
+  color: #fff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 0.75em;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.title {
+  position: absolute;
+  top: 16%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  transition: opacity 0.4s;
+}
+.title h1 {
+  margin: 0;
+  font-size: clamp(36px, 9vmin, 84px);
+  color: #fff46b;
+  -webkit-text-stroke: 3px #1d1b2e;
+  text-shadow: 0 6px 0 #1d1b2e;
+  letter-spacing: 1px;
+  transform: rotate(-3deg);
+}
+.title h2 {
+  margin: 4px 0 0;
+  font-size: clamp(18px, 4vmin, 34px);
+  color: #fff;
+  -webkit-text-stroke: 2px #1d1b2e;
+  text-shadow: 0 3px 0 #1d1b2e;
+}
+
+.panelwrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 16, 40, 0.45);
+  pointer-events: auto;
+  padding: 10px;
+}
+.panel {
+  background: #fffdf5;
+  border: 4px solid #1d1b2e;
+  border-radius: 22px;
+  box-shadow: 0 8px 0 #1d1b2e;
+  width: min(520px, 96vw);
+  max-height: 94vh;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  text-align: center;
+  animation: pop 0.22s cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+.panel h3 { margin: 0 0 4px; font-size: clamp(22px, 5vmin, 34px); }
+.panel .caption { font-style: italic; color: #6b21a8; margin-bottom: 8px; font-size: clamp(14px, 2.8vmin, 18px); }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; text-align: left; font-size: clamp(15px, 3vmin, 19px); margin: 6px 0 10px; }
+.stats .v { text-align: right; }
+.stats .total { border-top: 3px dashed #1d1b2e; padding-top: 4px; font-size: 1.2em; }
+.record { background: #ef4444; color: #fff; border-radius: 10px; padding: 4px 8px; display: inline-block; margin: 2px 0 6px; animation: pulse 0.9s infinite; }
+.unlocked { background: #dcfce7; border: 2px solid #16a34a; border-radius: 10px; padding: 4px 8px; margin: 4px 0; font-size: 15px; }
+.btnrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.btn-claim { background: #4ade80; padding: 12px 20px; font-size: clamp(17px, 3.4vmin, 22px); }
+.btn-double { background: #facc15; padding: 12px 20px; font-size: clamp(17px, 3.4vmin, 22px); }
+.hint { font-size: 12px; color: #6b7280; margin-top: 8px; font-weight: 700; }
+
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.card { border: 3px solid #1d1b2e; border-radius: 14px; padding: 8px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+.card .ic { font-size: 28px; line-height: 1; }
+.card .nm { font-size: 16px; }
+.card .ds { font-size: 12px; color: #4b5563; font-weight: 700; }
+.pips { display: flex; gap: 2px; justify-content: center; }
+.pips span { width: 9px; height: 9px; border-radius: 3px; background: #e5e7eb; border: 1px solid #1d1b2e; }
+.pips span.on { background: #f97316; }
+.card button { background: #4ade80; padding: 6px; font-size: 15px; }
+.hats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+.hats button { background: #fff; padding: 4px 10px; font-size: 13px; }
+.hats button.sel { background: #c4b5fd; }
+.crate { background: #f59e0b; padding: 10px 14px; font-size: 16px; }
+.launch { background: #60a5fa; padding: 12px 24px; font-size: 20px; }
+
+.toast {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1d1b2e;
+  color: #fff46b;
+  border-radius: 14px;
+  padding: 8px 18px;
+  font-size: clamp(18px, 4vmin, 28px);
+  animation: toast 1.8s forwards;
+  white-space: nowrap;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translate(-50%, 20px) scale(0.7); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+  20% { transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -20px); }
+}

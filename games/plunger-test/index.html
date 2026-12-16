@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Plunger test</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#8fd3ff; touch-action:none; user-select:none; -webkit-user-select:none; font-family:'Trebuchet MS',system-ui,sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; cursor:none; }
+  #hud { position:fixed; inset:0; pointer-events:none; color:#fff; font-weight:900; }
+  #cash { position:absolute; top:max(12px,env(safe-area-inset-top)); right:16px; font-size:clamp(20px,3vw,34px); color:#ffe14d; text-shadow:0 3px 0 #0007; }
+  #time { position:absolute; top:max(8px,env(safe-area-inset-top)); left:18px; font-size:clamp(34px,6.4vw,72px); line-height:1; text-shadow:0 4px 0 #0007; font-variant-numeric:tabular-nums; }
+  #time.hot { color:#fff; text-shadow:0 0 6px #c00, 0 4px 0 #a01010, 0 -2px 0 #a01010, 3px 0 0 #a01010, -3px 0 0 #a01010; animation:h .42s infinite alternate; transform-origin:left top; }
+  @keyframes h { to { scale:1.14; } }
+  #board { position:absolute; top:max(8px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:linear-gradient(#b07a45,#8a5a30); border:3px solid #5e3a1c; border-radius:12px; padding:3px 12px 5px; box-shadow:0 4px 0 #0005, inset 0 2px 0 #fff3; text-align:center; }
+  #board b { display:block; font-size:clamp(11px,1.5vw,15px); letter-spacing:.14em; color:#ffe9c4; text-shadow:0 2px 0 #0006; }
+  #order { display:flex; gap:8px; }
+  #order div { display:flex; align-items:center; background:#0003; border-radius:9px; padding-right:8px; font-size:clamp(16px,2.3vw,25px); text-shadow:0 2px 0 #0007; }
+  #order img { width:clamp(38px,5.4vw,62px); display:block; }
+  #order .ok { background:#4caf3dcc; }
+  @media (orientation:portrait) { #board { top:calc(max(8px,env(safe-area-inset-top)) + 46px); } }
+  .float { position:absolute; left:18px; top:clamp(54px,9vw,92px); font-size:clamp(26px,4.4vw,48px); text-shadow:0 3px 0 #0008; animation:f 1s forwards; }
+  .good { color:#8dff6a; } .bad { color:#ff5440; }
+  @keyframes f { 0% { scale:.5; } 18% { scale:1.2; } 30% { scale:1; } 100% { translate:0 20px; opacity:0; } }
+  #vig { position:fixed; inset:0; opacity:0; box-shadow:inset 0 0 18vmin 5vmin #e0201acc; }
+  #stink { position:fixed; inset:0; opacity:0; background:radial-gradient(circle at 28% 34%,#8fae2bee 0 15%,#0000 34%),radial-gradient(circle at 72% 28%,#7d9c22ee 0 13%,#0000 32%),radial-gradient(circle at 52% 70%,#9aba34ee 0 17%,#0000 38%),#8aa52e70; }
+  #over { position:fixed; inset:0; display:none; place-items:center; background:#1b12407a; pointer-events:auto; text-align:center; }
+  #over.show { display:grid; }
+  #over > div { background:linear-gradient(#b07a45,#8a5a30); border:5px solid #5e3a1c; border-radius:22px; padding:14px 38px 22px; }
+  #over h1 { margin:0; font-size:clamp(34px,6vw,62px); text-shadow:0 4px 0 #0007; }
+  #over h2 { margin:2px; font-size:clamp(36px,7vw,70px); color:#ffe14d; text-shadow:0 4px 0 #0007; }
+  #over p { margin:6px; }
+  #over button { font:inherit; font-size:24px; color:#fff; background:#43a832; border:0; border-bottom:6px solid #2b7520; border-radius:14px; padding:10px 30px; margin-top:8px; cursor:pointer; }
+  #cross { position:absolute; width:34px; height:34px; margin:-17px; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 2px #0005, inset 0 0 0 2px #0003; box-sizing:border-box; transition:border-color .08s, scale .08s; }
+  #cross::after { content:''; position:absolute; inset:11px; background:currentColor; border-radius:50%; }
+  #cross.on { scale:1.2; }
+  #tip { position:absolute; left:50%; bottom:9%; transform:translateX(-50%); font-size:clamp(18px,3vw,30px); text-shadow:0 3px 0 #0007; white-space:nowrap; opacity:0; transition:opacity .15s; }
+  #tip.show { opacity:1; }
+  #tip.yank { animation:p .28s infinite alternate; color:#ffe14d; }
+  @keyframes p { to { transform:translateX(-50%) scale(1.14); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="stink"></div><div id="vig"></div><div id="time">60</div><div id="cash">$0</div><div id="board"><b>WANTED</b><div id="order"></div></div><div id="cross"></div><div id="tip"></div><div id="over"></div></div>
+<script type="module" src="./src/game.ts"></script>
+</body>
+</html>

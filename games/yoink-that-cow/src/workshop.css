@@ -1,0 +1,55 @@
+/* The workshop: everything sits around the edges, the gun turns in the middle */
+#shop{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;pointer-events:none;font:800 clamp(12px,min(2.3vw,3.4vh),22px)/1.15 system-ui,sans-serif;color:#fff;text-shadow:0 .08em 0 #0007}
+#shop.show{display:flex}
+#shop>*{pointer-events:auto}
+#shopTop{display:flex;align-items:center;gap:.5em;padding:.6em .8em}
+#tabs{display:flex;gap:.35em;flex-wrap:wrap}
+#tabs button,#items button{font:inherit;color:#5b3413;text-shadow:none;background:#fff3dc;border:0;border-radius:.55em;box-shadow:0 .16em 0 #8a5a2b;cursor:pointer}
+#tabs button{padding:.4em .85em}#tabs button.on{background:#ffd24a;box-shadow:0 .16em 0 #b07d12}
+#shopCash{margin-left:auto;font-size:1.5em;color:#ffe15a;text-shadow:0 .08em 0 #6b3a10,0 0 .4em #0006}
+#stage{flex:1;touch-action:none;cursor:grab}
+#shopBottom{display:flex;flex-direction:column;align-items:center;gap:.45em;padding:.5em .8em 1em;background:linear-gradient(#0000,#2b170acc 35%)}
+#items{display:flex;gap:.45em;flex-wrap:wrap;justify-content:center}
+#items button{min-width:6.4em;padding:.45em .6em;display:flex;flex-direction:column;align-items:center;gap:.1em}
+#items button small{font-size:.8em;color:#a0662b}#items .pips{letter-spacing:.08em;color:#e0a020}
+#items button.pick{outline:.18em solid #ffd24a;outline-offset:.1em}#items button.worn small{color:#3f8f1c}#items button.soon{opacity:.6}
+#itemName{font-size:1.35em}#itemLine{opacity:.9;font-weight:600}
+#shopButtons{display:flex;gap:.6em;flex-wrap:wrap;justify-content:center}
+#buy,#shopPlay,#toShop{font:inherit;font-size:1.2em;color:#fff;border:0;border-radius:.6em;padding:.45em 1.2em;cursor:pointer}
+#buy{background:linear-gradient(#ffc93a,#e59a10);box-shadow:0 .2em 0 #9c6208;text-shadow:0 .07em 0 #9c6208}
+#buy.short{background:linear-gradient(#c9b89a,#a8957a);box-shadow:0 .2em 0 #75664f;text-shadow:none}
+#buy:disabled{background:#8fbf6c;box-shadow:0 .2em 0 #4c7a2c;cursor:default}
+#shopPlay{background:linear-gradient(#6cc53c,#469a22);box-shadow:0 .2em 0 #2f6d14;text-shadow:0 .07em 0 #2f6d14}
+#toShop{position:relative;background:linear-gradient(#e0844a,#c0602a);box-shadow:0 .2em 0 #7d3a14;text-shadow:0 .07em 0 #7d3a14;font-size:1.05em}
+#toShop.ready::after{content:'NEW!';position:absolute;top:-.55em;right:-.55em;padding:.14em .42em;border-radius:1em;background:#ffd23a;color:#5b3413;font-size:.55em;font-weight:900;text-shadow:none;box-shadow:0 .12em 0 #9c6208,0 0 0 .12em #fff}
+#buy:active:not(:disabled),#shopPlay:active,#toShop:active{transform:translateY(.12em)}
+@media (max-aspect-ratio:1/1){#items button{min-width:5.2em}}
+
+#chores{margin:.15em 0 .55em;text-align:left}
+.choreDone{margin-bottom:.32em;padding:.22em .55em;border-radius:.45em;background:#e4f7c8;border:.1em solid #63b53a;color:#2f6d14;font-size:.66em;text-align:center}
+.choreGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32em}
+.choreChip{background:#fff4d8;border:.1em solid #d6b682;border-radius:.45em;padding:.24em .38em}
+.choreTop{display:flex;justify-content:space-between;gap:.25em;font-size:.56em;color:#5b3413;line-height:1.15}
+.choreTop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choreTop b{color:#a85b0c;flex-shrink:0}
+.choreBar{margin-top:.18em;height:.28em;border-radius:.2em;background:#e4cfa6;overflow:hidden}
+.choreBar i{display:block;height:100%;background:linear-gradient(90deg,#e08b28,#63b53a)}
+#placeProg{display:none;margin:.48em auto .12em;max-width:19em;text-align:left}
+.progHead{display:flex;justify-content:space-between;font-size:.66em;color:#5b3413;margin-bottom:.16em}
+.progHead b{color:#a85b0c}
+.progBar{height:.42em;border-radius:.3em;background:#dfc89d;overflow:hidden;border:.08em solid #b89158}
+.progBar i{display:block;height:100%;background:linear-gradient(90deg,#f2b824,#5db834)}
+@media (max-aspect-ratio:1/1){.choreGrid{grid-template-columns:1fr}}
+
+#placeRow{display:flex;gap:.35em;justify-content:center;flex-wrap:wrap;margin-top:.55em}
+#placeRow button{position:relative;font:inherit;font-size:.8em;color:#fff;border:0;border-radius:2em;padding:.3em .72em;cursor:pointer;opacity:.82;background:linear-gradient(#f2c23a,#d99a14);box-shadow:0 .15em 0 #8a5c06;text-shadow:0 .07em 0 #8a5c06}
+#placeRow .night{background:linear-gradient(#4a5fb8,#2c3c86);box-shadow:0 .15em 0 #18225a;text-shadow:0 .07em 0 #18225a}
+#placeRow .bay{background:linear-gradient(#5ec8ea,#2486b5);box-shadow:0 .15em 0 #124b6b;text-shadow:0 .07em 0 #124b6b}
+#placeRow .moon{background:linear-gradient(#9a8cd8,#5d4fa6);box-shadow:0 .15em 0 #2f2566;text-shadow:0 .07em 0 #2f2566}
+#placeRow .savanna{background:linear-gradient(#eb9c38,#be6818);box-shadow:0 .15em 0 #6e3a0a;text-shadow:0 .07em 0 #6e3a0a}
+#placeRow .dino{background:linear-gradient(#58b84c,#2f7e2a);box-shadow:0 .15em 0 #1b4d18;text-shadow:0 .07em 0 #1b4d18}
+#placeRow .city{background:linear-gradient(#e07058,#b44632);box-shadow:0 .15em 0 #6b2418;text-shadow:0 .07em 0 #6b2418}
+#placeRow .swamp{background:linear-gradient(#7e5ca8,#4d3272);box-shadow:0 .15em 0 #281840;text-shadow:0 .07em 0 #281840}
+#placeRow .here{opacity:1;outline:.14em solid #fff;outline-offset:.08em}#placeRow .locked{filter:grayscale(.85) brightness(.8)}#placeRow button:disabled{cursor:wait}#placeRow button:active{transform:translateY(.1em)}
+#placeRow .dot::after{content:'';position:absolute;top:-.25em;right:-.25em;width:.7em;height:.7em;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 .12em #fff}
+#placeNote{min-height:1.2em;margin-top:.5em;font-size:.8em;text-align:center;color:#fff;text-shadow:0 .08em .2em #0008}

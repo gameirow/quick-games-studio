@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Yeet &amp; Upgrade: Escape Monday</title>
+    <!--
+      Portal SDK script tags. Uncomment exactly one for the portal build you are uploading.
+      shared/portalSdk.ts detects whichever is present and is a safe no-op when neither is.
+    -->
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+    <!-- <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script> -->
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+      }
+      /* The strip some phone browsers keep beside the notch shows the html colour and no page can draw there:
+         dark reads as part of the phone's edge. The body stays sky blue while the game loads. */
+      html { background: #1b1240; }
+      body { background: #6ec6ff; }
+      #game {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-ClFlIG9o.js"></script>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="ui"></div>
+  </body>
+</html>

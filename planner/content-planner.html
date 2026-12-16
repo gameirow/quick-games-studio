@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content ideas</title>
+<meta name="claude:search" content="A simple board of video ideas, one per square, numbered as days 1 to 90 of a posting series, with open squares for days not yet planned and copy-ready on-screen text. Each idea has a hook and a short tip on how to film it. Tick an idea when it is posted, switch between a grid of squares and a list, and add new ideas. Dark, minimal, futuristic look with a lime accent. Also called a content calendar, idea grid or shot list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080a;--ink:#eef0ec;--mute:#8b9089;--faint:#50544f;--line:rgba(255,255,255,.075);--a:#c6ff3a;--aDim:rgba(198,255,58,.10);--aLine:rgba(198,255,58,.4);--sans:"Geist","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased;background-image:radial-gradient(900px 520px at 8% -8%,rgba(198,255,58,.07),transparent 70%);background-attachment:fixed}
+.app{max-width:1320px;margin:0 auto;padding:28px max(4vw,16px) 60px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:22px}
+h1{margin:0;font-size:clamp(28px,4vw,42px);font-weight:400;letter-spacing:-.03em;line-height:1.05}
+.sub{color:var(--mute);margin-top:8px;font-size:14px}
+.sub b{color:var(--a);font-weight:400;font-family:var(--mono)}
+.seg{display:flex;padding:4px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.seg button{font:inherit;font-size:14px;min-height:38px;padding:0 18px;border-radius:10px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+.sq{min-height:230px;border-radius:18px;padding:14px 15px 15px;background:rgba(255,255,255,.035);border:1px solid var(--line);display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:background .15s,border-color .15s}
+.sq:hover{background:rgba(255,255,255,.06)}
+.top{display:flex;justify-content:space-between;align-items:center}
+.num{font-family:var(--mono);font-size:13px;color:var(--faint)}
+.hook{font-size:15.5px;line-height:1.3;font-weight:500}
+.film{font-size:13px;line-height:1.4;color:var(--mute)}
+.film i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--faint);margin-right:6px}
+.proj{margin-top:auto;font-size:12px;color:var(--faint)}
+.sq.done,.li.done{background:var(--aDim);border-color:var(--aLine)}
+.done .num{color:var(--a)}
+.done .hook{color:var(--mute);font-weight:400}
+.sq.next,.li.next{border-color:rgba(255,255,255,.4)}
+.tick{appearance:none;margin:0;flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--faint);cursor:pointer;background:transparent}
+.tick:hover{border-color:var(--mute)}
+.tick:checked{background:var(--a) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2307080a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;border-color:var(--a);box-shadow:0 0 14px rgba(198,255,58,.45)}
+.addsq{min-height:230px;border-radius:18px;border:1px dashed rgba(255,255,255,.16);padding:14px;display:flex;flex-direction:column;gap:8px}
+.addsq textarea{flex:1}
+.addsq .num{color:var(--a)}
+.open{min-height:96px;border-radius:18px;border:1px dashed rgba(255,255,255,.08);padding:14px 15px;display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.open:hover{border-color:rgba(255,255,255,.2)}
+.open span:last-child{font-size:13px;color:var(--faint)}
+.openline{color:var(--faint);font-size:13px;padding:10px 4px}
+.series{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;padding:10px 10px 10px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);max-width:760px}
+.series #ser{flex:1 1 280px;font-size:15px}
+.ghost.sm{min-height:34px;padding:0 14px;font-size:13px}
+.hr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.navl{color:var(--mute);font-size:14px;text-decoration:none}
+.navl:hover{color:var(--ink)}
+
+.list{display:grid;gap:6px;max-width:900px}
+.li{display:flex;align-items:flex-start;gap:14px;padding:12px 12px 12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.li .num{width:3ch;flex:none;padding-top:3px}
+.li .body{flex:1;cursor:pointer;display:grid;gap:4px}
+.li .proj{margin-top:0}
+.mv{display:flex;gap:2px}
+.mv button{width:34px;height:34px;border-radius:9px;border:0;background:transparent;color:var(--faint);font:15px/1 var(--sans);cursor:pointer}
+.mv button:hover:not(:disabled){background:rgba(255,255,255,.08);color:var(--ink)}
+.mv button:disabled{opacity:.25;cursor:default}
+.addli{display:flex;gap:8px;margin-top:4px}
+.addli input{flex:1}
+
+textarea,input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color-scheme:dark;resize:none}
+::placeholder{color:var(--faint)}
+textarea:focus,input:focus{outline:none;border-color:var(--aLine)}
+.go{font:inherit;font-size:14px;font-weight:500;min-height:42px;padding:0 16px;border-radius:12px;border:0;background:var(--a);color:#07080a;cursor:pointer}
+.ghost{font:inherit;font-size:14px;min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+
+dialog{border:1px solid var(--line);border-radius:20px;background:#101215;color:var(--ink);padding:22px;width:min(500px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog form{display:grid;gap:12px}
+dialog textarea{min-height:76px;resize:vertical}
+dialog .row{display:flex;justify-content:space-between;gap:8px}
+.lbl{font-family:var(--mono);font-size:11.5px;color:var(--faint);display:block;margin-bottom:6px}
+.foot{color:var(--faint);font-size:12.5px;margin-top:28px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.foot button{font:inherit;font-size:12.5px;color:var(--mute);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <div>
+   <h1>Day <span id="dn">1</span> of 90</h1>
+   <p class="sub"><b id="cnt">0</b> posted · <span id="left">0</span> ideas waiting · <span id="open">0</span> days still open</p>
+   <div class="series"><span class="lbl" style="margin:0">On-screen text for today's video</span><span id="ser"></span><button type="button" class="ghost sm" id="copy">Copy</button></div>
+  </div>
+  <div class="hr">
+  <a class="navl" href="90-day-plan.html">Daily checklist →</a>
+  <div class="seg" role="group" aria-label="View">
+   <button type="button" id="vGrid" aria-pressed="true">Grid</button>
+   <button type="button" id="vList" aria-pressed="false">List</button>
+  </div>
+  </div>
+ </header>
+ <div id="view"></div>
+ <div class="foot">
+  <span>Each square is one post: the hook, then how to film it. Tick it when it's up. Click to edit or delete.</span>
+  <button type="button" id="exp">Save backup</button>
+  <button type="button" id="impBtn">Load backup</button>
+  <input type="file" id="imp" accept=".json,application/json" hidden>
+  <span id="msg"></span>
+ </div>
+</div>
+
+<dialog id="dlg">
+ <form id="ef">
+  <div><label class="lbl" for="eT">Hook</label><textarea id="eT" required></textarea></div>
+  <div><label class="lbl" for="eF">How to film it</label><textarea id="eF"></textarea></div>
+  <div><label class="lbl" for="eP">Project</label><input type="text" id="eP" list="projs"></div>
+  <div class="row"><button class="ghost" type="button" id="eDel">Delete</button><span style="display:flex;gap:8px"><button class="ghost" type="button" id="eX">Cancel</button><button class="go" type="submit">Save</button></span></div>
+ </form>
+</dialog>
+<datalist id="projs"></datalist>
+
+<script>
+{
+const KEY='ideas.v3',OLD=['ideas.v2','ideas.v1','contentPlanner.v1'];
+// [hook, how to film, project]
+const SEED=[
+ ['I made a game where you yeet an office worker out of Monday','Clip mode, one full launch all the way to space. Hook as on-screen text over the slingshot pull. Cut right before he lands.','Yeet & Upgrade'],
+ ['I built my own video editor so I don\'t have to pay for premium','2 seconds of your face saying the hook, then screen-record Video Toolkit cutting this exact video. End on "Want it?"','Video Toolkit'],
+ ['Would you play this?','Clip mode, the best 10 seconds of a run. The question stays on screen the whole time.','Chomp Crown'],
+ ['I made a horror game where everyone in town keeps smiling at you','Daytime street, slow pan across the waving townspeople, hold on one face a beat too long, cut to black.','Dreamy World'],
+ ['I built an app that sends photos from my phone to my PC. No cable, no cloud.','One continuous shot: pick a photo on your phone, tap send, pan to the laptop as it lands in the folder.','Photo Drop'],
+ ['(no words: wait for the drop)','Your best TouchDesigner piece as a seamless 10–15 second loop on a trending sound.','TouchDesigner'],
+ ['I made a rhythm game inside an oscilloscope','The best 10 seconds of jumping on the beat, sound up. Let the music sell it.','Synthline'],
+ ['I built my own planner because every app I tried was ugly','Flash a boring default calendar for 1 second, hard cut to yours, tick a box so it glows lime.','90-day planner'],
+ ['I turned my street into a cyberpunk city','1 second of the original walking clip, hard cut to the cyberpunk version right on the turn.','Cyberpunk walk'],
+ ['I built an AI that sorts my messy camera roll for me','Screen-record a messy folder of hundreds of photos, drop it on Sorter, speed up as the folders fill.','Sorter'],
+ ['This snake game is not what you think','Open on the weirdest frame of the neon grid. Reveal it\'s a snake game in the last 3 seconds.','Neon Vine'],
+ ['I turned a plain wall into this','Phone on a tripod. 2 seconds of the wall with the projector off, then switch it on. One take.','Projection mapping'],
+ ['I made a Mars survival game with real NASA data at a hackathon','The most tense moment of a run. End with on-screen text: "How many sols would you last?"','Sol by Sol'],
+ ['I built my own Word because I\'m done paying for Office','Drag a PDF into Folio Desk, it turns into an editable document, type one line on it. Under 10 seconds.','Folio Desk'],
+ ['Don\'t look at the windows at night','Night street in silence. A face in a window, the curtain snaps shut. Cut.','Dreamy World'],
+ ['I let AI edit this video','Show the raw clips going in, the AI rough cut playing, then your final. The video itself is the proof.','Video Toolkit'],
+ ['My first launch vs a maxed-out CEO','Two clip-mode recordings from the same angle: the weak first launch, hard cut to a full-upgrade flight.','Yeet & Upgrade'],
+ ['POV: you finally stopped emailing photos to yourself','Phone over the desk, send a burst of photos, they pop up on the PC one after another.','Photo Drop'],
+ ['I\'m building a tower defense game. Which tower should I add?','Show 2 or 3 tower designs, numbered on screen. Ask people to vote with the number in the comments.','Merge Defense'],
+ ['I made my phone footage look like this','1 second of the raw phone clip, then the TouchDesigner effect version, cut on the beat.','TouchDesigner'],
+ ['This took me 3 days with AI','5 very fast clips of early versions, then the best gameplay. Put in the real number of days.','Chomp Crown'],
+ ['I typed "me on a beach at sunset" and it found every photo','Screen-record the search in Sorter and the results popping in.','Sorter'],
+ ['POV: you\'re visiting your grandma, and the town won\'t let you leave','One long first-person shot from the pastel hotel out to the street. Let the silence do the work.','Dreamy World'],
+ ['I made a game that teaches kids how circuits work','A circuit lighting up when it\'s right, and going wrong when it isn\'t. Ask: "Would you have learned faster like this?"','Circuit Chaos'],
+ ['Everything I built this month with AI','1 second per project, cut to the beat of a trending sound. Face for the first second only.','All projects'],
+ ['I got tired of paper post-its, so I built my own app','Open on a real messy desk covered in post-its, hard cut to the app on screen, add one note.','Post-it app'],
+ ['I made this game in a few days with AI','The coolest Neon Vine run. Replace "a few" with the real number.','Neon Vine'],
+ ['This free app turned a scanned page into a Word doc. Offline.','Photo of a paper page, drop it into Folio Desk, show the text become editable.','Folio Desk'],
+ ['POV: you can see sound','A music-reactive TouchDesigner piece. Record the screen with audio and cut on the beat.','TouchDesigner'],
+ ['I\'m not a game developer. I made these anyway','Face for 1 second, then the best 2 seconds of each game, back to back.','All projects'],
+ ['Level 2: the game breaks and turns 3D','The energy build-up, the white flash, the 3D reveal. Only once Level 2 exists.','Synthline'],
+ ['Which of my games should I finish first?','Numbered clips of each game. Ask for the number in the comments, and make the winner a future video.','All projects'],
+ ['(no words: just the loop)','Projection mapping footage from before Lisbon as a seamless loop.','Projection mapping'],
+ ['1 hour of TouchDesigner','Screen-record the hour, speed it up to 5 seconds, then hold on the final piece.','TouchDesigner']
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const norm=s=>String(s||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+
+// Starter ideas from earlier versions that were reworded here, so they aren't added twice
+const SEED_OLD_TEXT=new Set(["I made a game where you yeet an office worker out of Monday","I built my own video editor so I don't have to pay for premium","Would you play this?","I made a horror thriller game","I got tired of paper post-its, so I built my own app","(no words: wait for the drop)","I built my own photo app. Here's why","I built my own planner because every app I tried was ugly","POV: you launch an office worker into space","This snake game is not what you think","I turned a plain wall into this","I made a game where you have to survive on Mars","Don't play this game at night","Paid video editor vs the one I built","My first launch vs a maxed-out CEO","Would you use this?","I'm building a tower defense game. Which tower should I add?","POV: you can see sound","This took me 3 days with AI","Everything I built this month with AI","My post-it app vs the real thing","I made this game in a few days with AI","I'm not a game developer. I made these anyway","Which of my games should I finish first?","(no words: just the loop)","POV: you wake up in a world that's almost normal","1 hour of TouchDesigner","Would you play this? (Yeet & Upgrade, biggest crash in slow motion)",'Best TouchDesigner piece as a loop, no words','Projection mapping footage as a loop','Your best TouchDesigner piece as a seamless loop','Footage from before Lisbon, as a loop'].map(norm));
+let st=null,canSave=true;
+try{
+ const raw=localStorage.getItem(KEY);
+ if(raw){const o=JSON.parse(raw);if(o&&Array.isArray(o.items))st=o}
+ if(!st){
+  // Carry over ticks and your own ideas from earlier versions of this page
+  let old=null;for(const k of OLD){const o=JSON.parse(localStorage.getItem(k)||'null');if(o&&Array.isArray(o.items)&&o.items.length){old=o;break}}
+  st={view:(old&&old.view)||'grid',items:SEED.map(([h,f,p])=>({id:uid(),text:h,film:f,project:p,done:false}))};
+  if(old){
+   const seedKeys=st.items.map(i=>norm(i.text));
+   for(const o of old.items){
+    const t=o.text||o.hook||o.note||'';const done=o.done||o.status==='posted';
+    const k=seedKeys.indexOf(norm(t));
+    if(k>=0){if(done)st.items[k].done=true}
+    else if(t&&!SEED_OLD_TEXT.has(norm(t)))st.items.push({id:o.id||uid(),text:t,film:o.film||'',project:o.project||'',done})
+   }
+  }
+ }
+}catch(e){canSave=false}
+if(!st)st={view:'grid',items:SEED.map(([h,f,p])=>({id:uid(),text:h,film:f,project:p,done:false}))};
+const save=()=>{if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){canSave=false;$('msg').textContent='Not saving in this browser. Use Save backup.'}};
+save();
+
+function header(){
+ const done=st.items.filter(i=>i.done).length;
+ $('dn').textContent=done+1;$('cnt').textContent=done;$('left').textContent=st.items.length-done;
+ $('open').textContent=Math.max(0,90-st.items.length);
+ $('ser').textContent=`Day ${done+1} of posting everything I build with AI until one of them blows up`;
+ $('projs').innerHTML=[...new Set(st.items.map(i=>i.project).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
+}
+const nextIdx=()=>st.items.findIndex(i=>!i.done);
+const pad=n=>String(n).padStart(2,'0');
+const filmHtml=it=>it.film?`<div class="film"><i>Film</i>${esc(it.film)}</div>`:'';
+
+function grid(){
+ const nx=nextIdx();
+ return `<div class="grid">${st.items.map((it,i)=>`<div class="sq${it.done?' done':''}${i===nx?' next':''}" data-id="${it.id}">
+  <div class="top"><span class="num">Day ${pad(i+1)}</span><input class="tick" type="checkbox" data-tick="${it.id}" aria-label="Posted: ${esc(it.text)}"${it.done?' checked':''}></div>
+  <div class="hook">${esc(it.text)}</div>${filmHtml(it)}${it.project?`<div class="proj">${esc(it.project)}</div>`:''}</div>`).join('')}
+  <form class="addsq" id="addF"><span class="num">Day ${pad(st.items.length+1)}</span><textarea id="addT" placeholder="New idea: write the hook…" aria-label="New idea"></textarea><button class="go" type="submit">Add</button></form>
+  ${Array.from({length:Math.max(0,90-st.items.length-1)},(_,k)=>`<div class="open" data-open="1"><span class="num">Day ${pad(st.items.length+2+k)}</span><span>Open: something you build next</span></div>`).join('')}</div>`;
+}
+function list(){
+ const nx=nextIdx(),n=st.items.length;
+ return `<div class="list">${st.items.map((it,i)=>`<div class="li${it.done?' done':''}${i===nx?' next':''}" data-id="${it.id}">
+  <input class="tick" type="checkbox" data-tick="${it.id}" aria-label="Posted: ${esc(it.text)}"${it.done?' checked':''}>
+  <span class="num">${pad(i+1)}</span>
+  <div class="body" data-edit="${it.id}"><div class="hook">${esc(it.text)}</div>${filmHtml(it)}${it.project?`<div class="proj">${esc(it.project)}</div>`:''}</div>
+  <div class="mv"><button type="button" data-mv="-1" data-id="${it.id}" aria-label="Move up"${i===0?' disabled':''}>↑</button><button type="button" data-mv="1" data-id="${it.id}" aria-label="Move down"${i===n-1?' disabled':''}>↓</button></div></div>`).join('')}
+  <form class="addli" id="addF"><input type="text" id="addT" placeholder="New idea: write the hook…" aria-label="New idea"><button class="go" type="submit">Add</button></form>
+  ${n<90?`<div class="openline">Days ${pad(n+1)}–90 are open: fill them with what you build next.</div>`:''}</div>`;
+}
+function render(){
+ header();
+ $('view').innerHTML=st.view==='list'?list():grid();
+ $('vGrid').setAttribute('aria-pressed',st.view!=='list');$('vList').setAttribute('aria-pressed',st.view==='list');
+}
+const byId=id=>st.items.find(i=>i.id===id);
+
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ser').textContent);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Select and copy'}setTimeout(()=>$('copy').textContent='Copy',1500)});
+$('vGrid').addEventListener('click',()=>{st.view='grid';save();render()});
+$('vList').addEventListener('click',()=>{st.view='list';save();render()});
+$('view').addEventListener('change',e=>{const id=e.target.dataset.tick;if(!id)return;byId(id).done=e.target.checked;save();render()});
+$('view').addEventListener('click',e=>{
+ if(e.target.closest('.tick,form'))return;
+ if(e.target.closest('[data-open]')){$('addT').focus();return}
+ const mv=e.target.closest('[data-mv]');
+ if(mv){const i=st.items.findIndex(x=>x.id===mv.dataset.id),j=i+Number(mv.dataset.mv);if(j<0||j>=st.items.length)return;[st.items[i],st.items[j]]=[st.items[j],st.items[i]];save();render();const b=document.querySelector(`[data-mv="${mv.dataset.mv}"][data-id="${mv.dataset.id}"]`);if(b&&!b.disabled)b.focus();return}
+ const c=e.target.closest('.sq,[data-edit]');if(c)openEdit(c.dataset.id||c.dataset.edit);
+});
+$('view').addEventListener('submit',e=>{
+ e.preventDefault();const t=$('addT').value.trim();if(!t)return;
+ const it={id:uid(),text:t,film:'',project:'',done:false};st.items.push(it);save();render();openEdit(it.id,true);
+});
+$('view').addEventListener('keydown',e=>{if(e.target.id==='addT'&&e.key==='Enter'&&!e.shiftKey&&e.target.tagName==='TEXTAREA'){e.preventDefault();$('addF').requestSubmit()}});
+
+let editing=null;
+function openEdit(id,focusFilm){const it=byId(id);if(!it)return;editing=id;$('eT').value=it.text;$('eF').value=it.film||'';$('eP').value=it.project||'';$('dlg').showModal();(focusFilm?$('eF'):$('eT')).focus()}
+$('ef').addEventListener('submit',e=>{e.preventDefault();const it=byId(editing);if(it){it.text=$('eT').value.trim()||it.text;it.film=$('eF').value.trim();it.project=$('eP').value.trim();save();render()}$('dlg').close()});
+$('eX').addEventListener('click',()=>$('dlg').close());
+$('eDel').addEventListener('click',()=>{st.items=st.items.filter(i=>i.id!==editing);save();render();$('dlg').close()});
+
+$('exp').addEventListener('click',()=>{
+ const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=`content-ideas-backup-${ds}.json`;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);$('msg').textContent='Saved to your downloads.';
+});
+$('impBtn').addEventListener('click',()=>$('imp').click());
+$('imp').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const o=JSON.parse(await f.text());if(!o||!Array.isArray(o.items))throw 0;st={view:o.view||'grid',items:o.items.map(i=>({id:i.id||uid(),text:i.text||'',film:i.film||'',project:i.project||'',done:!!i.done}))};save();render();$('msg').textContent='Backup loaded.'}
+ catch(err){$('msg').textContent='That file is not a backup from this page.'}
+ e.target.value='';
+});
+if(!canSave)$('msg').textContent='Not saving in this browser. Use Save backup.';
+render();
+}
+</script>
+</body>
+</html>

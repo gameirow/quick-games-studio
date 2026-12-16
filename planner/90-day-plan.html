@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>90 days of building</title>
+<meta name="claude:search" content="A 90-day content calendar for a creator who builds games and visuals with AI. Each day has a posting theme, a suggested idea, three daily minimums to tick off, and notes. It has a dark, minimal, futuristic look with rounded glass panels, a lime progress ring and a glowing marker on today. Also called a posting schedule, content planner or habit tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080a;--ink:#eef0ec;--mute:#8b9089;--faint:#4a4e49;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.075);--a:#c6ff3a;--aDim:rgba(198,255,58,.11);--aLine:rgba(198,255,58,.38);--sans:"Geist","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono","JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:auto}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased;
+ background-image:radial-gradient(900px 520px at 8% -8%,rgba(198,255,58,.075),transparent 70%),radial-gradient(800px 600px at 105% 110%,rgba(90,200,255,.05),transparent 70%);background-attachment:fixed}
+.app{max-width:1280px;margin:0 auto;padding:22px max(4vw,16px) 48px;display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px}
+.mono{font-family:var(--mono)}
+.mute{color:var(--mute)}
+h1,h2,h3,p{margin:0}
+h2{font-size:15px;font-weight:500;color:var(--mute);margin-bottom:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:2px 4px 6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:15px}
+.brand i{width:9px;height:9px;border-radius:50%;background:var(--a);box-shadow:0 0 14px var(--a)}
+.bar .mono{font-size:13px;color:var(--mute)}
+
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;padding:28px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.ringw{position:relative;width:clamp(150px,18vw,190px);aspect-ratio:1;justify-self:center}
+.ringw svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringw .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ringw b{font-family:var(--mono);font-weight:400;font-size:clamp(44px,5vw,58px);line-height:1;letter-spacing:-.04em}
+.ringw span{font-size:13px;color:var(--mute);margin-top:6px}
+.htitle{font-size:clamp(30px,4.2vw,46px);font-weight:400;line-height:1.05;letter-spacing:-.03em;margin-bottom:8px}
+.htitle em{font-style:normal;color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:12px 36px;margin:18px 0 22px}
+.stat b{display:block;font-family:var(--mono);font-weight:400;font-size:26px;line-height:1.1;letter-spacing:-.03em}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.on b{color:var(--a)}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:520px){.phases{grid-template-columns:minmax(0,1fr)}}
+.ph .track{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:10px}
+.ph .track i{display:block;height:100%;background:var(--a);border-radius:4px;box-shadow:0 0 10px var(--a)}
+.ph h3{font-size:14px;font-weight:500}
+.ph h3 small{font-family:var(--mono);font-weight:400;color:var(--faint);font-size:12px;margin-left:6px}
+.ph p{font-size:13px;color:var(--mute);line-height:1.45;margin-top:2px}
+.ph:not(.now){opacity:.55}
+
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:14px;align-items:start}
+@media(max-width:940px){main{grid-template-columns:minmax(0,1fr)}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd{font-family:var(--mono);font-size:12px;color:var(--faint);padding:0 4px 2px}
+.mlabel{grid-column:1/-1;font-family:var(--mono);font-size:12px;color:var(--mute);padding:12px 4px 4px}
+.mlabel:first-child{padding-top:0}
+.blank{min-height:78px}
+.day{appearance:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;position:relative;min-height:78px;padding:9px 9px 10px;border-radius:13px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:3px}
+.day:hover{background:rgba(255,255,255,.055)}
+.day:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.day .n{font-family:var(--mono);font-size:15px;line-height:1}
+.day .n small{font-size:11px;color:var(--faint);margin-left:4px}
+.day .t{font-size:12px;color:var(--mute);line-height:1.2}
+.day .bars{display:flex;gap:3px;margin-top:auto}
+.day .bars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.1)}
+.day .bars i.on{background:var(--a)}
+.day.ms::after{content:"";position:absolute;top:10px;right:10px;width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a)}
+.day.posted{background:var(--aDim);border-color:var(--aLine)}
+.day.posted .n{color:var(--a)}
+.day.missed{opacity:.42}
+.day.today{border-color:var(--a);box-shadow:0 0 0 1px var(--a),0 0 26px rgba(198,255,58,.22)}
+.day.sel{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.45)}
+.day.sel.posted{background:rgba(198,255,58,.17)}
+.day.sel.today{border-color:var(--a)}
+@media(max-width:600px){.day,.blank{min-height:56px}.day .t,.day .n small{display:none}.day{padding:7px}.cal{gap:4px}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--mute);margin-top:16px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:7px}
+
+aside{display:grid;gap:12px}
+@media(min-width:941px){aside{position:sticky;top:16px}}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dhead .mono{font-size:12.5px;color:var(--mute)}
+.dhead .rel{color:var(--a)}
+.nav{display:flex;gap:6px}
+.ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:500 18px/1 var(--sans);cursor:pointer;display:grid;place-items:center}
+.ib:hover{background:rgba(255,255,255,.08)}
+.ib:disabled{opacity:.3;cursor:default}
+.ib:focus-visible,.btn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.theme{font-size:clamp(26px,2.6vw,32px);font-weight:400;letter-spacing:-.025em;line-height:1.1;margin:16px 0 6px}
+.what{color:var(--mute);font-size:14.5px}
+.card{border-radius:16px;padding:14px 16px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.card .lb{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-bottom:5px;display:flex;align-items:center;gap:7px}
+.card.ms{border-color:var(--aLine);background:var(--aDim)}
+.card.ms .lb{color:var(--a)}
+.card.ms .lb::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a)}
+.idea{font-size:15px}
+.checks{display:grid;gap:6px}
+.chk{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);cursor:pointer;font-size:14.5px;transition:background .15s,border-color .15s}
+.chk:hover{background:rgba(255,255,255,.06)}
+.chk input{appearance:none;margin:0;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;cursor:pointer}
+.chk input:checked{background:var(--a) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2307080a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/15px no-repeat;border-color:var(--a);box-shadow:0 0 12px rgba(198,255,58,.45)}
+.chk input:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.chk:has(input:checked){border-color:var(--aLine);background:var(--aDim)}
+.lbl{display:block;font-family:var(--mono);font-size:11.5px;color:var(--faint);margin:2px 0 6px}
+textarea,input[type=date]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color-scheme:dark}
+textarea{min-height:96px;resize:vertical}
+textarea::placeholder{color:var(--faint)}
+textarea:focus,input[type=date]:focus{outline:none;border-color:var(--aLine);box-shadow:0 0 0 3px rgba(198,255,58,.1)}
+.phase{font-size:12.5px;color:var(--faint)}
+
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.rule b{display:flex;align-items:center;gap:9px;font-weight:500;font-size:15px;margin-bottom:4px}
+.rule b i{width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 10px var(--a)}
+.rule span{color:var(--mute);font-size:13.5px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.ideas .card{padding:18px}
+.ideas .when{font-family:var(--mono);font-size:11.5px;color:var(--a);margin-bottom:8px}
+.ideas h3{font-size:17px;font-weight:500;letter-spacing:-.01em;margin-bottom:6px}
+.ideas p{font-size:13.5px;color:var(--mute);margin-bottom:10px}
+.ideas ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.ideas li{font-size:13.5px;padding-left:14px;position:relative;line-height:1.4}
+.ideas li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--faint)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.tools > div{width:220px}
+.btn{font:inherit;font-size:14px;min-height:46px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.09)}
+.msg{color:var(--mute);font-size:13px;min-height:1.4em;margin-top:10px}
+.foot{color:var(--faint);font-size:12.5px;margin-top:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="bar">
+  <div class="brand"><i></i>90 days of building</div>
+  <div style="display:flex;gap:18px;align-items:center"><a href="content-planner.html" style="color:var(--mute);text-decoration:none;font-size:14px">← Video ideas</a><div class="mono" id="now"></div></div>
+ </div>
+
+ <section class="panel hero">
+  <div class="ringw">
+   <svg viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="53" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="5"/>
+    <circle id="ring" cx="60" cy="60" r="53" fill="none" stroke="#c6ff3a" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 400" style="filter:drop-shadow(0 0 6px rgba(198,255,58,.55))"/>
+   </svg>
+   <div class="c"><b id="ringN">1</b><span id="ringL">day of 90</span></div>
+  </div>
+  <div>
+   <h1 class="htitle">One post a day. <em>No switching lanes.</em></h1>
+   <div class="stats" id="stats"></div>
+   <div class="phases" id="phases"></div>
+  </div>
+ </section>
+
+ <main>
+  <section class="panel">
+   <div class="cal" id="cal"></div>
+   <div class="legend">
+    <span><i style="background:var(--aDim);border:1px solid var(--aLine)"></i>Posted</span>
+    <span><i style="box-shadow:0 0 0 1.5px var(--a)"></i>Today</span>
+    <span><i style="background:var(--a);border-radius:50%;width:6px;height:6px;vertical-align:1px"></i>Milestone</span>
+    <span>Bars: post · application or school · build</span>
+   </div>
+  </section>
+  <aside class="panel" id="detail" aria-live="polite"></aside>
+ </main>
+
+ <section class="panel">
+  <h2>Daily minimums, not a schedule</h2>
+  <div class="rules">
+   <div class="rule"><b><i></i>1 post</b><span>Any time, any place. A faceless voiceover still counts.</span></div>
+   <div class="rule"><b><i></i>1 application or follow-up</b><span>A Swiss job application, or one school follow-up.</span></div>
+   <div class="rule"><b><i></i>1 building block</b><span>One focused block on the games. It's tomorrow's footage.</span></div>
+   <div class="rule"><b><i></i>Every video</b><span>Open on the coolest frame. No code on screen. Process only as a fast timelapse.</span></div>
+   <div class="rule"><b><i></i>New idea?</b><span>Write it in the day's notes as "parking lot". Read them on day 30.</span></div>
+  </div>
+ </section>
+
+ <section>
+  <h2 style="padding:8px 4px 0">Idea bank: what each weekday is for</h2>
+  <div class="ideas" id="ideas"></div>
+ </section>
+
+ <section class="panel">
+  <h2>Settings and backup</h2>
+  <div class="tools">
+   <div><label class="lbl" for="start">Day 1 is</label><input type="date" id="start"></div>
+   <button class="btn" id="exp" type="button">Save a backup file</button>
+   <button class="btn" id="impBtn" type="button">Load a backup file</button>
+   <input type="file" id="imp" accept="application/json,.json" hidden>
+  </div>
+  <p class="msg" id="msg"></p>
+  <p class="foot">Day 1 is the first day you opened this page; change it above. Ticks and notes are saved in this browser on this computer. Save a backup file now and then.</p>
+ </section>
+</div>
+
+<script>
+{
+const KEY='plan90.v1';
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// Themes indexed by getDay(): 0 = Sunday
+const TH=[
+ {n:'You decide',s:'Audience',w:'Let viewers steer: build what a comment asked for, let them vote on the next feature, or put your gameplay on a trending sound or meme.',ideas:['"You picked the next upgrade. Here it is"','Reply to a comment by building what they asked for','"Which game should I finish? You decide"','Your best launch on a trending sound','"Rate my games 1 to 10"']},
+ {n:'Idea to real',s:'Idea→real',w:'The transformation: one sentence or a doodle, then a hard cut to the real, playable thing. The result is the star, never the code.',ideas:['"I described a game in one sentence. 3 days later: this"','"This was a doodle on Monday"','"A dumb idea: an office chair slingshot. So I made it real"','"Can AI turn this sketch into a game I can play?"','"Day 1 vs day 3 of a brand-new game"']},
+ {n:'Best 5 seconds',s:'Highlight',w:'The single most satisfying moment of a game, slowed down, sound up. A highlight, not a playthrough. Clip mode makes this a 5-minute job.',ideas:['The biggest crash in Yeet & Upgrade, in slow motion','"POV: you launch an office worker into space"','The most satisfying chain in Chomp Crown','A Neon Vine run that should not have survived','"Rate this launch from 1 to 10"']},
+ {n:'Before → after',s:'Before→after',w:'Same moment, two versions: the ugly first try and the polished one. Game feel, art and effects make the glow-up obvious with no explanation.',ideas:['"Same game, before and after adding juice"','"Version 1 vs version 10 of this character"','"What 50 tiny details do to one boring jump"','"I asked AI for art. First try vs final"','"Day 1 vs day 30 of my studio"']},
+ {n:'Eye candy',s:'Visuals',w:'TouchDesigner, projection mapping, music-reactive visuals. Pure visuals, no explaining needed. Make it loop.',ideas:['A TouchDesigner piece synced to a trending sound','"I made my game\'s music visible"','A projection on a wall, a box or a face','The same visual in 3 colour moods','"1 hour of TouchDesigner vs 1 day"']},
+ {n:'Challenge',s:'Challenge',w:'A time-boxed build with a payoff: "I gave myself 2 hours to make X." Show the finished thing at the end, or flash it in the first second.',ideas:['"I gave myself 1 hour to make a game. Here it is"','"Can I make a playable game before my flight lands?"','"Same game in 3 art styles in 10 minutes"','"Turning a commenter\'s idea into a game in one day"','"A game I\'d have wanted at 10 years old, made in a day"']}
+ ,{n:'Where I\'m building from',s:'Location',w:'The place is the hook, the cool thing is the payoff: 3 seconds of the view or the café, then cut to what you made there.',ideas:['"Building a game from my parents\' place in Lisbon"','"Shipping a game from Cape Verde"','"My whole studio fits in this bag"','"Making a game on a plane. Did I finish it?"','"New city, same game. Day X"']}
+];
+const PH=[{a:1,b:30,n:'Reps',g:'Post every day. Don\'t judge views yet. Learn the template.'},{a:31,b:60,n:'Find what works',g:'Each Sunday, check your 3 best videos and make more like them.'},{a:61,b:90,n:'Double down',g:'Turn your best formats into series. Reply to comments with videos.'}];
+const MS={1:'Set up the account: name, bio, photo, old videos private. Make one CapCut caption template.',2:'Batch-film 7 hooks in one go, changing shirts between them.',30:'Month 1 review: your 3 best videos and why. Read the parking-lot notes. Post an honest numbers video: plays, money, followers.',45:'Halfway: is the daily minimum still realistic? Adjust it, don\'t quit.',60:'Month 2 review: pick your 2 best formats for the last month. Numbers video #2.',90:'Day 90: final review and the big numbers video. Decide the next 90 days.'};
+const CH=[['post','Post one video'],['work','1 job application or school follow-up'],['build','1 building block']];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const todayD=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+
+let st={start:ymd(todayD()),days:{}};
+let canSave=true,fresh=true;
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&typeof o.start==='string'&&o.days&&typeof o.days==='object'){st=o;fresh=false}}}catch(e){canSave=false}
+const save=()=>{if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){canSave=false;$('msg').textContent='This browser is not saving changes. Use "Save a backup file".'}};
+if(fresh)save();
+
+const dayDate=n=>addDays(parse(st.start),n-1);
+const todayNum=()=>Math.round((todayD()-parse(st.start))/864e5)+1;
+const rec=n=>st.days[n]||{};
+const phaseOf=n=>PH.find(p=>n>=p.a&&n<=p.b);
+let sel=Math.min(90,Math.max(1,todayNum()));
+
+function streak(){
+ const t=Math.min(90,todayNum());if(t<1)return 0;
+ let n=rec(t).post?t:t-1,c=0;
+ while(n>=1&&rec(n).post){c++;n--}
+ return c;
+}
+function renderStats(){
+ const t=todayNum(),tn=Math.max(0,Math.min(90,t));
+ const posts=Object.values(st.days).filter(d=>d.post).length;
+ const tr=t>=1&&t<=90?rec(t):{};
+ const mins=CH.filter(([k])=>tr[k]).length;
+ const C=2*Math.PI*53;
+ $('ring').setAttribute('stroke-dasharray',`${(tn/90)*C} ${C}`);
+ $('ringN').textContent=t<1?'0':t>90?'90':t;
+ $('ringL').textContent=t<1?`starts in ${1-t}d`:t>90?'done':'day of 90';
+ $('stats').innerHTML=[[posts,'posts made',false],[streak(),'day streak',streak()>0],[`${mins}/3`,'today\'s minimums',mins===3],[Math.max(0,90-tn),'days left',false]]
+  .map(([b,s,on])=>`<div class="stat${on?' on':''}"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+ $('phases').innerHTML=PH.map(p=>{const pct=Math.max(0,Math.min(1,(tn-p.a+1)/(p.b-p.a+1)))*100;const now=tn>=p.a&&tn<=p.b||(tn<1&&p.a===1);return `<div class="ph${now?' now':''}"><div class="track"><i style="width:${pct}%"></i></div><h3>${p.n}<small>${p.a}–${p.b}</small></h3><p>${p.g}</p></div>`}).join('');
+ const d=todayD();$('now').textContent=`${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+}
+function renderCal(){
+ const s=parse(st.start),t=todayNum();
+ let h=`<div class="mlabel">${MON[s.getMonth()]} ${s.getFullYear()}</div>`+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(w=>`<div class="wd">${w}</div>`).join('');
+ const off=(s.getDay()+6)%7;
+ for(let i=0;i<off;i++)h+='<div class="blank"></div>';
+ for(let n=1;n<=90;n++){
+  const d=dayDate(n),r=rec(n),th=TH[d.getDay()];
+  if(d.getDate()===1&&n>1){
+   const pad=(d.getDay()+6)%7;
+   if(pad)for(let i=pad;i<7;i++)h+='<div class="blank"></div>';
+   h+=`<div class="mlabel">${MON[d.getMonth()]} ${d.getFullYear()}</div>`;
+   for(let i=0;i<pad;i++)h+='<div class="blank"></div>';
+  }
+  const cls=['day',r.post?'posted':'',n<t&&!r.post?'missed':'',n===t?'today':'',n===sel?'sel':'',MS[n]?'ms':''].filter(Boolean).join(' ');
+  h+=`<button type="button" class="${cls}" data-n="${n}" aria-label="Day ${n}, ${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}, ${esc(th.n)}${r.post?', posted':''}"><span class="n">${d.getDate()}<small>D${n}</small></span><span class="t">${th.s}</span><span class="bars">${CH.map(([k])=>`<i class="${r[k]?'on':''}"></i>`).join('')}</span></button>`;
+ }
+ $('cal').innerHTML=h;
+}
+function renderDetail(){
+ const n=sel,d=dayDate(n),r=rec(n),th=TH[d.getDay()],p=phaseOf(n),wk=Math.floor((n-1)/7);
+ const idea=th.ideas[wk%th.ideas.length];
+ const t=todayNum();
+ const rel=n===t?'today':n===t+1?'tomorrow':n===t-1?'yesterday':'';
+ $('detail').innerHTML=`
+  <div>
+   <div class="dhead"><span class="mono">D${n}/90 · ${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${rel?` · <span class="rel">${rel}</span>`:''}</span>
+    <div class="nav"><button class="ib" type="button" id="prev" aria-label="Previous day">‹</button><button class="ib" type="button" id="next" aria-label="Next day">›</button></div></div>
+   <div class="theme">${esc(th.n)}</div>
+   <p class="what">${esc(th.w)}</p>
+  </div>
+  ${MS[n]?`<div class="card ms"><div class="lb">Milestone</div>${esc(MS[n])}</div>`:''}
+  ${d.getDay()===0?`<div class="card"><div class="lb">Sunday reset</div>10 minutes: check this week's best video, then film next week's hooks.</div>`:''}
+  <div class="card"><div class="lb">Idea for this day</div><div class="idea">${esc(idea)}</div></div>
+  <div class="checks">${CH.map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}" data-k="${k}"${r[k]?' checked':''}>${l}</label>`).join('')}</div>
+  <div><label class="lbl" for="note">Notes</label>
+  <textarea id="note" placeholder="Your actual idea, the link, parking-lot ideas…">${esc(r.note||'')}</textarea></div>
+  <p class="phase">Phase · ${esc(p.n)}. ${esc(p.g)}</p>`;
+ $('prev').disabled=n===1;$('next').disabled=n===90;
+}
+function renderIdeas(){
+ $('ideas').innerHTML=[1,2,3,4,5,6,0].map(i=>{const th=TH[i];return `<div class="card"><div class="when">${WD[i]}</div><h3>${esc(th.n)}</h3><p>${esc(th.w)}</p><ul>${th.ideas.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}).join('');
+}
+function all(){renderStats();renderCal();renderDetail()}
+function pick(n){sel=Math.min(90,Math.max(1,n));renderCal();renderDetail();if(window.innerWidth<=940)$('detail').scrollIntoView({block:'nearest'})}
+
+$('cal').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)pick(+b.dataset.n)});
+$('cal').addEventListener('keydown',e=>{
+ const m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+ if(m===undefined||!e.target.closest('.day'))return;
+ e.preventDefault();sel=Math.min(90,Math.max(1,sel+m));renderCal();renderDetail();
+ const b=document.querySelector(`.day[data-n="${sel}"]`);if(b)b.focus();
+});
+$('detail').addEventListener('click',e=>{
+ if(e.target.id==='prev')pick(sel-1);
+ if(e.target.id==='next')pick(sel+1);
+});
+$('detail').addEventListener('change',e=>{
+ const k=e.target.dataset.k;if(!k)return;
+ st.days[sel]={...rec(sel),[k]:e.target.checked};save();renderStats();renderCal();
+});
+$('detail').addEventListener('input',e=>{
+ if(e.target.id!=='note')return;
+ st.days[sel]={...rec(sel),note:e.target.value};save();
+});
+$('start').value=st.start;
+$('start').addEventListener('change',e=>{if(!e.target.value)return;st.start=e.target.value;save();sel=Math.min(90,Math.max(1,todayNum()));all()});
+$('exp').addEventListener('click',()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=`90-day-plan-backup-${ymd(todayD())}.json`;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);$('msg').textContent='Backup file saved to your downloads.';
+});
+$('impBtn').addEventListener('click',()=>$('imp').click());
+$('imp').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const o=JSON.parse(await f.text());if(!o||typeof o.start!=='string'||typeof o.days!=='object')throw 0;st={start:o.start,days:o.days};save();$('start').value=st.start;sel=Math.min(90,Math.max(1,todayNum()));all();$('msg').textContent='Backup loaded.'}
+ catch(err){$('msg').textContent='That file is not a backup from this planner.'}
+ e.target.value='';
+});
+if(!canSave)$('msg').textContent='This browser is not saving changes. Use "Save a backup file".';
+renderIdeas();all();
+}
+</script>
+</body>
+</html>

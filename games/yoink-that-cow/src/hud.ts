@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import './hud.css';
+import { Animal } from './animal.ts';
+import type { RigSource } from './rig.ts';
+import type { Chore } from './rules/chores.ts';
+import type { Item, Kind, Round } from './rules/orders.ts';
+import { STARS, type Tally } from './rules/pay.ts';
+
+export interface ResultsMeta {
+  chores: Chore[];
+  completed: { label: string; reward: number }[];
+  chorePrize: number;
+  choreMult: number;
+  shopReady: boolean;
+}
+
+const $ = (id: string) => document.getElementById(id)!, PAPER = 0xf7e7c0, money = (n: number) => '$' + n.toLocaleString('en-US');
+/** Little portraits for the board, taken from the models themselves. */
+export function portraits(renderer: THREE.WebGLRenderer, src: RigSource[]): Record<Kind, string> {
+  const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 50), sun = new THREE.DirectionalLight(0xfff0d0, 2.2), n = 132, pic = document.createElement('canvas'), face = {} as Record<Kind, string>; sun.position.set(-3, 6, 7); s.add(sun, new THREE.HemisphereLight(0xffffff, 0xd8c8a0, 2.1)); s.background = new THREE.Color(PAPER); pic.width = pic.height = n; renderer.setPixelRatio(1); renderer.setSize(n, n, false);
+  for (const q of src) {
+    const a = new Animal(q.kind, q, s, () => {}); a.place(0, 0, 0.5); for (let i = 0; i < 40; i++) a.update(0.016, 1); a.rig.root.updateMatrixWorld(true);
+    const h = a.rig.bone('head').getWorldPosition(new THREE.Vector3()), d = { chicken: 2.4, skunk: 3.1, pig: 4, goat: 4.3, cow: 4.8, giraffe: 5.2, bull: 6, alien: 4.8 }[q.kind]; h.y += d * 0.03; c.position.set(h.x + d * 0.1, h.y + d * 0.06, h.z + d); c.lookAt(h); renderer.render(s, c); pic.getContext('2d')!.drawImage(renderer.domElement, 0, 0); face[q.kind] = pic.toDataURL('image/webp', 0.9); a.remove();
+  }
+  return face;
+}
+/** Everything drawn over the field. */
+export class Hud {
+  onAgain: () => void = () => {}; onShop: () => void = () => {}; onPlace: (id: string) => void = () => {};
+  onPause: () => void = () => {}; onResume: () => void = () => {}; onRestart: () => void = () => {};
+  onToggleSfx: () => void = () => {}; onToggleMus: () => void = () => {};
+  private face: Record<Kind, string>; private shown: Record<string, string> = {};
+  constructor(face: Record<Kind, string>) {
+    this.face = face; $('again').addEventListener('click', () => this.onAgain()); $('toShop').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onShop(); }); $('placeRow').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); this.onPlace(b.dataset.id!); });
+    $('over').addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#againRow,#placeRow')) this.skip(); });
+    for (const id of ['btnSfx', 'btnMus', 'btnPause']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+    $('btnSfx').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleSfx(); });
+    $('btnMus').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleMus(); });
+    $('btnPause').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onPause(); });
+    $('pSfx').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleSfx(); });
+    $('pMus').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleMus(); });
+    $('pResume').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onResume(); });
+    $('pRestart').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onRestart(); });
+  }
+  /** Syncs the HUD corner icons and Pause modal labels with saved audio toggles. */
+  audioState(sound: boolean, music: boolean): void {
+    const s = $('btnSfx'), m = $('btnMus');
+    s.textContent = sound ? '🔊' : '🔇'; s.classList.toggle('off', !sound);
+    m.textContent = music ? '🎵' : '🔇'; m.classList.toggle('off', !music);
+    const ps = $('pSfx'), pm = $('pMus');
+    ps.textContent = sound ? '🔊 Sound: ON' : '🔇 Sound: OFF'; ps.classList.toggle('off', !sound);
+    pm.textContent = music ? '🎵 Music: ON' : '🔇 Music: OFF'; pm.classList.toggle('off', !music);
+  }
+  /** Shows or hides the Pause modal. */
+  setPaused(on: boolean): void { $('pause').classList.toggle('show', on); }
+  private text(id: string, t: string): void { if (this.shown[id] !== t) $(id).textContent = this.shown[id] = t; }
+  board(order: Item[], fresh = false): void {
+    $('order').innerHTML = order.map((o) => `<div class="${o.got >= o.need ? 'ok' : ''}"><img src="${this.face[o.kind]}" alt="${o.kind}"><span>${o.got >= o.need ? '✓' : `${o.got}/${o.need}`}</span></div>`).join('');
+    if (fresh) $('board').animate([{ transform: 'translateX(-50%) rotate(-3deg) scale(.7)' }, { transform: 'translateX(-50%) rotate(2deg) scale(1.08)' }, { transform: 'translateX(-50%)' }], { duration: 320 });
+  }
+  /** The results card's place picker: a small chip per place (here, locked, or a dot until first visited), next-unlock bar, and one line under it. */
+  placeChips(
+    chips: { id: string; label: string; here: boolean; locked: boolean; dot: boolean }[],
+    busy: string,
+    note: string,
+    nextUnlock?: { label: string; have: number; need: number } | null,
+  ): void {
+    const html = chips.map((c) => `<button data-id="${c.id}" class="${c.id}${c.here ? ' here' : ''}${c.locked ? ' locked' : ''}${c.dot ? ' dot' : ''}"${busy ? ' disabled' : ''}>${busy === c.id ? 'Loading…' : c.label}</button>`).join('');
+    if (this.shown.placeRow !== html) $('placeRow').innerHTML = this.shown.placeRow = html; this.text('placeNote', note);
+    const progHtml = nextUnlock
+      ? `<div class="progHead"><span>Next: ${nextUnlock.label}</span><b>${nextUnlock.have}/${nextUnlock.need}</b></div><div class="progBar"><i style="width:${Math.min(100, Math.round((nextUnlock.have / Math.max(1, nextUnlock.need)) * 100))}%"></i></div>`
+      : '';
+    if (this.shown.placeProg !== progHtml) { $('placeProg').innerHTML = this.shown.placeProg = progHtml; $('placeProg').style.display = progHtml ? 'block' : 'none'; }
+  }
+  nudgePlace(): void { $('placeNote').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 250 }); }
+  cash(n: number): void { this.text('cash', money(n)); }
+  streak(n: number): void {
+    const el = $('streak');
+    if (n >= 2) {
+      const pct = Math.min(n, 5) * 10;
+      const label = `🔥 ×${n} (+${pct}%)`;
+      if (this.shown.streak !== label) {
+        el.textContent = this.shown.streak = label;
+        el.classList.add('show');
+        el.animate([{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 180 });
+      }
+    } else if (this.shown.streak) {
+      this.shown.streak = '';
+      el.classList.remove('show');
+    }
+  }
+  clock(s: number, hot: boolean): void { this.text('time', hot ? s.toFixed(1) : String(Math.ceil(s))); $('time').classList.toggle('hot', hot); }
+  shakeClock(): void { $('time').animate([{ transform: 'translateX(-9px)' }, { transform: 'translateX(9px)' }, { transform: 'none' }], { duration: 90, iterations: 4 }); }
+  say(t: string, loud = false): void { if (t) this.text('tip', t); const c = t ? (loud ? 'show loud' : 'show') : ''; if ($('tip').className !== c) $('tip').className = c; }
+  float(t: string, good: boolean, cash = false): void { const d = document.createElement('div'); d.className = `float ${good ? 'good' : 'bad'}${cash ? ' cashy' : ''}`; d.textContent = t; $('hud').append(d); setTimeout(() => d.remove(), 1000); }
+  cross(x: number, y: number, show: boolean, ready: boolean, on: boolean): void { const c = $('cross'); c.style.display = show ? 'block' : 'none'; c.style.left = `${(x + 1) * 50}%`; c.style.top = `${(1 - y) * 50}%`; c.style.opacity = ready ? '1' : '0.4'; c.classList.toggle('on', on); }
+  mess(stink: number, panic: number, slime = 0): void {
+    $('stink').style.opacity = String(Math.min(1, stink * 1.6)); $('vig').style.opacity = String(panic);
+    const s = $('slime'); s.style.opacity = String(Math.min(1, slime * 1.7)); s.style.transform = slime > 0 ? `translateY(${((1 - slime) * 18).toFixed(1)}%)` : '';
+  }
+  /** The card adds itself up in front of you, line by line. A press anywhere on it skips to the end. */
+  results(r: Round, t: Tally, starPrize: number, record: boolean, total: number, coins: number, coinPay: number, meta?: ResultsMeta): void {
+    const next = STARS[t.stars], row = (a: string, b: string | number, c = '', cls = '') => `<tr class="${cls}"><td>${a}<td>${b}<td>${c}`, chorePrize = meta?.chorePrize ?? 0, extra = starPrize + chorePrize, earned = t.total + extra;
+    $('card').innerHTML = `<h1>TIME!</h1><div class="stars">${'<i>★</i>'.repeat(3)}</div><table>${row('Right animals', r.right, '$0')}${row('Orders filled', r.done, '$0')}${row('Wrong animals', r.wrong, '', r.wrong ? 'bad' : '')}${row('Accuracy', `${Math.round(t.accuracy * 100)}%`, `x${t.times}`)}${row('Coins grabbed', coins, '$0')}${row('Star prize', '', '$0', 'prize')}${row('Chores done', meta?.completed.length ?? 0, '$0', 'prize')}</table><h2><small>YOU EARN</small><span>$0</span></h2><p>${next ? `Next star: ${next} right animals${t.stars === 2 ? ', at most 1 wrong' : ''}` : 'All three stars!'}<br>You have ${money(total)}${meta && meta.choreMult > 1 ? ` · Chore pay ×${meta.choreMult.toFixed(2)}` : ''}</p>`;
+    const rows = [...$('card').querySelectorAll('tr')], cell = (i: number) => rows[i].lastElementChild as HTMLElement, earn = $('card').querySelector('h2 span') as HTMLElement, stars = $('card').querySelectorAll('.stars i');
+    const starRow = rows[5], choreRow = rows[6];
+    if (!starPrize) starRow.remove();
+    if (!chorePrize) choreRow.remove();
+    const choresEl = $('chores');
+    if (meta && meta.chores.length) {
+      const doneLine = meta.completed.length ? `<div class="choreDone">✓ ${meta.completed.map((c) => `${c.label} (+${money(c.reward)})`).join(' · ')}</div>` : '';
+      const listHtml = meta.chores.map((c) => `<div class="choreChip"><div class="choreTop"><span>${c.label}</span><b>${c.progress}/${c.target}</b></div><div class="choreBar"><i style="width:${Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100))}%"></i></div></div>`).join('');
+      choresEl.innerHTML = `${doneLine}<div class="choreGrid">${listHtml}</div>`;
+      choresEl.style.display = 'block';
+    } else {
+      choresEl.innerHTML = '';
+      choresEl.style.display = 'none';
+    }
+    $('toShop').classList.toggle('ready', Boolean(meta?.shopReady));
+    const plan: [number, () => void][] = [], show = (i: number, to?: number) => () => { rows[i].classList.add('in'); if (to !== undefined) this.count(cell(i), 0, to, 250); this.onBeat('row', i); };
+    let at = 350; for (const [i, to] of [[0, r.animals], [1, r.orders], [2], [3], [4, coinPay]] as [number, number?][]) { plan.push([at, show(i, to)]); at += 280; }
+    plan.push([at += 80, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, t.total, 650); this.onBeat('earn'); }]); at += 700;
+    for (let n = 0; n < t.stars; n++) plan.push([at += 260, () => { stars[n].classList.add('got'); this.onBeat('star', n); }]);
+    let curTotal = t.total;
+    if (starPrize) { const from = curTotal, to = (curTotal += starPrize); plan.push([at += 340, () => { starRow.classList.add('in'); this.count(starRow.lastElementChild as HTMLElement, 0, starPrize, 250); this.count(earn, from, to, 420); this.onBeat('prize'); }]), at += 420; }
+    if (chorePrize) { const from = curTotal, to = earned; plan.push([at += 300, () => { choreRow.classList.add('in'); this.count(choreRow.lastElementChild as HTMLElement, 0, chorePrize, 250); this.count(earn, from, to, 420); this.onBeat('prize'); }]), at += 420; }
+    plan.push([at + 250, () => { $('card').classList.add('done'); if (record) { $('card').querySelector('h1')!.textContent = 'NEW RECORD!'; $('card').classList.add('record'); } this.onBeat('done', record ? 1 : 0); if (!t.stars) this.onBeat('nostars'); }]);
+    $('card').classList.remove('done', 'record'); $('over').classList.add('show'); this.play(plan);
+  }
+  /** Sound hooks for the card: row, earn, star, prize, done. Silent while skipping. */
+  onBeat: (what: string, n?: number) => void = () => {};
+  /** The card is still adding up. */
+  get counting(): boolean { return this.plan.length > 0 || this.runs.length > 0; }
+  /** Jump to the finished card. */
+  skip(): void { const b = this.onBeat; this.onBeat = () => {}; for (const [, go] of this.plan.splice(0)) go(); for (const c of this.runs.splice(0)) c.el.textContent = money(c.to); this.onBeat = b; }
+  private plan: [number, () => void][] = []; private runs: { el: HTMLElement; from: number; to: number; t0: number; ms: number }[] = []; private t0 = 0; private raf = 0;
+  private count(el: HTMLElement, from: number, to: number, ms: number): void { this.runs = this.runs.filter((c) => c.el !== el); this.runs.push({ el, from, to, t0: performance.now(), ms }); }
+  private play(plan: [number, () => void][]): void { cancelAnimationFrame(this.raf); this.plan = plan; this.runs = []; this.t0 = performance.now(); this.raf = requestAnimationFrame(this.loop); }
+  private loop = (now: number): void => {
+    while (this.plan.length && this.plan[0][0] <= now - this.t0) this.plan.shift()![1]();
+    this.runs = this.runs.filter((c) => { const u = Math.min(1, Math.max(0, now - c.t0) / c.ms); c.el.textContent = money(Math.round(c.from + (c.to - c.from) * (1 - (1 - u) ** 3))); return u < 1; });
+    this.raf = this.counting ? requestAnimationFrame(this.loop) : 0;
+  };
+  hideResults(): void { cancelAnimationFrame(this.raf); this.plan = []; this.runs = []; $('over').classList.remove('show'); }
+}

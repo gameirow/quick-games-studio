@@ -1,0 +1,25 @@
+{
+  "name": "qgs-leaderboard",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qgs-leaderboard",
+      "database_id": "437c061a-b3a9-4e64-82aa-09e8150ed81c"
+    }
+  ],
+  // Free, in-memory rate limits (no database writes). period must be 10 or 60 seconds.
+  "ratelimits": [
+    { "name": "IP_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "PLAYER_LIMIT", "namespace_id": "1002", "simple": { "limit": 8, "period": 60 } }
+  ]
+  // Optional secrets (npx wrangler secret put NAME), see README:
+  //   CG_LB_KEY_YEET  CrazyGames Leaderboard API key, once CrazyGames invites the game.
+}
