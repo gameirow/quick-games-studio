@@ -1495,6 +1495,7 @@ function openSummary(): void {
   payChallenges(unlocks);
   if (!wasReady && promotionReady()) unlocks.push(tf('Promotion unlocked: {icon} {title}! Tap GET PROMOTED.', { icon: RANKS[save.rank + 1].icon, title: tr(RANKS[save.rank + 1].title) }));
   if (record || victoryRun) celebrate();
+  if (portalSdk.portal === 'gamepix') void portalSdk.submitPortalScore(Math.round(run.maxX));
   persist();
 
   const caption = save.runs === 1 ? 'Monday: 1. You: 0. (Every run still pays!)' : CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)];
