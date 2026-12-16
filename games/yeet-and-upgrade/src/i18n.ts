@@ -40,8 +40,11 @@ export function pickLang(code: string): void {
 
 function sdkLocale(): string | undefined {
   try {
-    const w = window as unknown as { CrazyGames?: { SDK?: { user?: { systemInfo?: { locale?: string } } } } };
-    return w.CrazyGames?.SDK?.user?.systemInfo?.locale;
+    const w = window as unknown as {
+      CrazyGames?: { SDK?: { user?: { systemInfo?: { locale?: string } } } };
+      bridge?: { platform?: { language?: string } };
+    };
+    return w.CrazyGames?.SDK?.user?.systemInfo?.locale ?? w.bridge?.platform?.language;
   } catch {
     return undefined;
   }

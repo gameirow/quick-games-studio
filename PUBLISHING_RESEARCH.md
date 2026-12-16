@@ -1,54 +1,141 @@
-# Where we can publish, how often, and as apps (research notes, 2026-12-10)
+# Where We Can Publish, Monetize & Distribute (Studio Guide, updated 2026-12-16)
 
-**Evidence quality:** facts marked **[official]** come from the platform's own pages. Facts marked **[3rd-party]** come from guides that quote the platform; check them before relying on them.
+**Evidence quality:** facts marked **[official]** come from the platform's own docs/terms. Facts marked **[3rd-party]** come from developer guides or community reports; verify contract terms before signing exclusivity.
 
-## 1. Web portals
+---
 
-### CrazyGames (primary)
-- **No published limit** on how many games one developer can submit, or how often. **[official, by absence]** None of the FAQ, requirements or quality pages mention one.
-- **Every game is reviewed by hand:** "Thousands of games are submitted every week, and we review every one by hand." **[official]** No turnaround time is published for the first review. Updates are "usually processed within the same working day". **[official]**
-- **Rejection reasons that matter for shipping many games:** "Unoriginal content (e.g. clones or asset flips)". To earn money, a game must "Be original and clearly distinguishable from existing games". **[official]**
-  - Resubmitting with small tweaks: "the outcome will most likely be the same." **[official]**
-  - Name and icon must not be easily confused with another game. **[official]**
-- **Launch stages:** QA review → **Basic Launch** (small audience, SDK optional, no money) → **Full Launch** (SDK required, ads on, second QA). **[official]** Basic Launch lasts **7–21 days**, ending after ≥ 7 days and 500 plays. **[3rd-party]**
-- **AI-made games:** no AI-specific rule. Judged on the same originality and asset-rights rules. **[3rd-party, consistent with official pages]**
-- **Exclusivity is optional.** A game can be live elsewhere. **[official]** Opting into 2 months of browser-only exclusivity after Full Launch reportedly raises pay **50%**. App stores and Steam don't count as browser sites. **[3rd-party citing Terms 3.1 and 5.5; read the Terms PDF before opting in]**
-- **Apps elsewhere don't hurt:** being on Google Play, the App Store or Steam "doesn't affect your eligibility for revenue share". **[official]** No app-store links inside the CrazyGames build. **[3rd-party]**
-- **Payout:** monthly, €100 minimum. No revenue percentage is published. **[official]**
+## 0. The Exclusivity Rule (Read Before Uploading)
 
-### Poki
-- Hand-curated. They "focus on games that are proven" and don't feature "direct copies or clones". Games inspired by others are fine if they add something new. **[official]**
-- Initial download around 8 MB. **[3rd-party, check sdk.poki.com/requirements]**
-- No submission-count limit found. In practice you pitch, and they choose.
+- **Poki** defaults to **web-browser exclusivity (typically 5 years)** for ongoing revenue share (~50% on Poki traffic, 100% on your own direct traffic). Non-exclusive titles are usually rejected or offered a flat one-time fee instead of rev-share. **[official + 3rd-party]**
+  - *Exclusivity scope:* browser gaming sites only — Steam, iOS, and Android apps remain allowed. **[official]**
+- **CrazyGames** is **non-exclusive by default**. A game already live on other portals or app stores can still be published and earn rev-share. **[official]**
+  - *Optional 50% boost:* Opting into **2 months of browser-only exclusivity** after Full Launch increases ad rev-share by **50%** during that window. Read the Developer Terms PDF before opting in if the game was previously live on other browser portals — if you want that boost cleanly, hold a title exclusive for CrazyGames or take it down everywhere else before Full Launch. **[official + 3rd-party]**
+- **Studio strategy:**
+  1. **Flagship / Poki candidates:** Hold back your highest-polish original title and pitch **Poki first** before putting it on any other web portal.
+  2. **Non-exclusive catalog (e.g., `yeet-and-upgrade`):** Don't sit idle waiting on slow review queues. Distribute simultaneously across **Playgama**, **GamePix**, **Lagged**, **GameDistribution**, **Y8**, **GameMonetize**, and **itch.io / Newgrounds / Game Jolt** right away to get metrics, feedback, and early revenue.
 
-### Others (no exclusivity needed)
-- **Y8:** upload is free and reviewed. Revenue share only after approval and once a studio is created. Reportedly rejects duplicate or templated games. **[official + 3rd-party]**
-- **GameDistribution, GameMonetize, itch.io:** no official duplicate rules found. Each has its own SDK and account. A portal build must carry only that portal's SDK and no other portal's branding.
+---
 
-## 2. Turning web games into apps
+## 1. Tier 1 — Direct High-Traffic Web Portals (Same HTML5/Vite Codebase)
+
+| Platform | Revenue / Split | Review Wait | Exclusivity | ID Needed Before Zip? | Notes |
+|---|---|---|---|---|---|
+| **CrazyGames** | Ad rev-share (€100 min, monthly) **[official]** | Basic Launch: days; Full Launch: 1–3+ wks | Optional (2-mo +50% boost) | No | Basic Launch (7–21 days, ads off) → Full Launch (SDK ads on). Rejects clones/unoriginal games. **[official]** |
+| **Poki** | ~50% Poki traffic / 100% own traffic **[official + 3rd-party]** | 1–2 wk final review; 2–3 mo to full launch **[official]** | **Yes (web-exclusive)** for rev-share | No | Highest web payout ceiling. ~8 MB initial load target; Player Fit & Web Fit playtests. |
+| **Yandex Games / Playhop** | Ads + IAP (\$150 / €100 min) **[official]** | **3–7 days** (self-serve) **[official]** | Non-exclusive | Via Playgama Bridge or direct Yandex SDK | Huge traffic (CIS + global via Playhop). International payouts go through UAE entity (Direct Cursus Technology) via SWIFT/Payoneer — confirm your bank supports it, OR reach both via **Playgama** (PayPal/Wise/bank). |
+| **Lagged** | **50% rev-share** via Google AdSense **[official]** | Fast (days) | Non-exclusive | **Yes** (`devId`, `publisherId`) | Underrated for quick arcade/casual games. Lightweight JS SDK (`lagged.js`), fast AdSense payouts. |
+| **Y8** | **50% net ad rev-share** **[official + 3rd-party]** | Days–1 wk | Non-exclusive | **Yes** (`appId`, `gameId`) | Upload free at `y8.com/upload`; create studio for rev-share. Rejects templated duplicates. Uses Minimal SDK 2.0 (`y8.min.js`). |
+| **Kongregate** | Up to **70% net rev-share** ("Welcome Back" program) **[official]** | Varies | Non-exclusive | Kongregate API (optional for ads) | Ads + virtual goods; best for strategy, idle, upgrade/progression games (e.g., `merge-defense`, `yeet-and-upgrade`). |
+| **Coolmath Games** | Custom rev-share or upfront license **[3rd-party]** | Pitch / curated | Negotiated | N/A (direct pitch) | Huge school/desktop traffic for clean, family-friendly puzzle/skill/logic games. |
+| **Opera GX (`gx.games`)** | Quest/Pixel engagement + Stripe payouts **[official]** | Fast | Non-exclusive | No (clean web ZIP) | Free, built into Opera GX gamer browser sidebar (Gen Z audience). |
+
+---
+
+## 2. Tier 2 — HTML5 Aggregators / Syndicators (1 Upload → 25 to 2,000+ Portals)
+
+Best way to spread eggs across many baskets without managing 20 dashboards:
+
+| Aggregator | Revenue / Split | Distribution Reach | ID Needed Before Zip? | Notes |
+|---|---|---|---|---|
+| **Playgama** (+ **Playgama Bridge SDK v2**) | ~50% on Playgama/iframe; **70%–90% tiered** on partner networks (\$100 min via PayPal/Wise/bank/crypto) **[official]** | **25+ major platforms** incl. **MSN Games, Playhop, Yandex, YouTube Playables** | **No** (uses `playgama-bridge-config.json`) | Highest-leverage first integration. One Bridge SDK automatically maps ads & lifecycle events across all partner platforms. |
+| **GamePix** | **50% net ad rev-share** (€100 min) **[official]** | Large B2B media & portal partner network | **No** (`gamepix.sdk.js` v3) | Non-exclusive; handles hosting & partner syndication automatically. |
+| **GameDistribution** (Azerion) | Tripartite split (Dev / Host Site / GD) **[official]** | **2,000+ web publishers** (incl. Silvergames, Agame, media sites) | **Yes** (`gameId` from GD dashboard) | Huge long-tail traffic across international browser arcades. |
+| **GameMonetize** | **45% net ad rev-share** (NET 30) **[official]** | Thousands of smaller HTML5 arcades | **Yes** (`gameId` from GM dashboard) | Fast/easy approval. Interstitial banner SDK only (no rewarded video callback — our SDK auto-hides rewarded buttons). |
+
+> **Engineering rule:** Never bundle two portal SDKs in the same ZIP, and never leave another portal's branding or external links inside a portal build. Our build pipeline injects exactly one SDK per ZIP.
+
+---
+
+## 3. Tier 3 — Embedded Super-App Platforms (Same HTML5/WebGL Codebase)
+
+- **YouTube Playables:** Instant HTML5/WebGL games inside YouTube mobile & desktop, monetized via Google pre-roll, interstitial, and rewarded ads. Gated via Developer Portal application **or** accessible via partners like **Playgama**. **[official]**
+- **Facebook / Meta Instant Games:** 250M+ MAU (older casual demographic); ~70% ad rev-share via Meta Audience Network (rewarded video + interstitials). **[3rd-party]**
+- **Discord Activities (Embedded App SDK):** Open to indie developers. Best for games with social/multiplayer/party hooks; monetizes via native Discord IAP/SKUs/subscriptions (no ad network). **[official]**
+- **Telegram Mini Apps (TMAs):** 1B+ user ecosystem, fast launch. Monetizes via **Adsgram** (rewarded/interstitial ads) and **Telegram Stars** (IAP). Requires social/viral sharing loops for discovery. **[3rd-party]**
+- **TikTok Mini Games:** Massive algorithmic discovery for short-burst visual/funny games, though heavier onboarding/runtime requirements. **[official]**
+
+---
+
+## 4. Tier 4 — UGC Platforms (Full Engine Rewrite Required)
+
+Neither Roblox nor Fortnite runs HTML5/TypeScript builds. Only pursue these as a separate R&D track or to port a **web-validated hit** that shines in 3D multiplayer:
+
+| Platform | Engine / Language | Effective Dev Cut | Requirements & Realities |
+|---|---|---|---|
+| **Fortnite (UEFN)** | Unreal Engine 5 + **Verse** | **Engagement Pool:** 40% of Fortnite net revenue shared by playtime/retention.<br>**In-Island Sales:** **100% of V-Bucks value through Jan 31, 2027**, then 50% (~37% retail). **[official]** | Must be **18+** for Fortnite Developer Program + UEFN activity criteria. Better economics than Roblox right now; great fit for 3D comedy/action/party concepts, though Discovery algorithm fluctuates. |
+| **Roblox** | Roblox Studio + **Luau** | **~25%–28%** of player cash spend via DevEx (30,000 earned Robux min to cash out). **[3rd-party]** | Low barrier to build, huge young audience, brutal power-law economy (median DevEx earner ~\$1,500/yr). Requires social/progression live-ops rather than quick single-player loops. |
+
+---
+
+## 5. Tier 5 — Zero-Wait Community Portals & Native Storefronts
+
+- **itch.io (90/10 default), Newgrounds, Game Jolt:** Zero wait time, minimal ad income, great for instant player feedback, telemetry, and building a studio portfolio while waiting on Tier 1/2 reviews. Build with `PORTAL=itch` (ads automatically turned off so players never see dead ad buttons).
+- **Steam (\$100/game, 70/30 split):** Strong option if a web hit proves high retention and can be expanded into a \$2.99–\$4.99 downloadable game. Does not conflict with CrazyGames or Poki web exclusivity.
+
+### Turning Web Games into Native Apps
 
 | Store | Cost | Gatekeeping | Wrapper |
 |---|---|---|---|
 | **Microsoft Store** | **Free** for individuals (ID + selfie check) **[official]** | Review typically 24–48 h **[official]** | PWABuilder packages the web game **[official]** |
-| **Google Play** | $25 one-time **[3rd-party]** | New personal accounts: **12 testers opted in for 14 continuous days** before production access **[3rd-party, widely repeated]**. Company accounts exempt. | Capacitor or TWA (Trusted Web Activity) |
-| **Apple App Store** | **$99/year**; apps are removed if you stop paying **[official]** | Guideline 4.2: must be more than a repackaged website. Reviewers test offline (Airplane Mode). Bundle the game inside the app, never load it from a URL. **[3rd-party]** | Capacitor. Building needs Xcode, so a Mac or a cloud Mac. |
+| **Google Play** | \$25 one-time **[3rd-party]** | New personal accounts: **12 testers opted in for 14 continuous days** before production access **[3rd-party]**. Company accounts exempt. | Capacitor or TWA (Trusted Web Activity) |
+| **Apple App Store** | **\$99/year**; apps removed if you stop paying **[official]** | Guideline 4.2: must be more than a repackaged website; reviewers test offline (Airplane Mode). Bundle assets inside app. **[3rd-party]** | Capacitor + Xcode (Mac or cloud Mac) |
 
-**Policies that limit "one game a day":**
-- **Google Play bans "multiple apps with highly similar functionality, content, and user experience"** (Repetitive Content spam policy). **[official]** Two tower defense games with clearly different mechanics are fine. Reskins risk the account.
-- **Apple 4.2** plus its spam rule (4.3, not fetched here) apply the same idea.
+- **Repetitive content / spam rules:** Google Play and Apple (4.3) ban reskins / highly similar apps. Only wrap distinct, standout hits.
+- **App monetization gap:** Portal web SDK ads don't run inside native apps; app builds need AdMob or a paid/IAP model + a privacy policy URL.
 
-**Engineering gap:** portal SDK ads don't work in apps. An app build needs a different ad network (e.g. AdMob) or a paid "no ads" version, plus a privacy policy URL. `shared/portalSdk.ts` would need an "app" backend.
+---
 
-## 3. Sources
-- CrazyGames FAQ: https://docs.crazygames.com/faq/
-- CrazyGames requirements: https://docs.crazygames.com/requirements/intro/ , https://docs.crazygames.com/requirements/quality/
-- Portal Ready on CrazyGames (3rd-party): https://portalready.world/portals/crazygames/
-- Playgama on AI games (3rd-party): https://playgama.com/blog/business-faqs/what-is-the-crazygames-policy-on-publishing-ai-generated-gam/
-- Poki quality guidelines: https://sdk.poki.com/poki-quality-guidelines , requirements: https://sdk.poki.com/requirements
-- Y8 upload: https://www.y8.com/upload
-- Microsoft Store free individual registration: https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/
-- Publish a PWA to the Microsoft Store: https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/microsoft-store
-- Google Play 12 testers (3rd-party): https://www.choicely.com/blog/google-play-12-tester-rule
+## 6. Studio Multi-Portal Packaging Workflow
+
+Every game using [shared/portalSdk.ts](file:///c:/dev/quick-games-studio/shared/portalSdk.ts) can build clean, single-SDK ZIPs via [scripts/package-game.mjs](file:///c:/dev/quick-games-studio/scripts/package-game.mjs).
+
+### Ready-to-Upload Builds (No Portal IDs Needed)
+From any game folder (e.g., `games/yeet-and-upgrade/`):
+```powershell
+# Build all ready-now portals into dist-portals/
+npm run package:all
+
+# Or build one specific portal:
+node ../../scripts/package-game.mjs --portal playgama
+node ../../scripts/package-game.mjs --portal gamepix
+node ../../scripts/package-game.mjs --portal itch
+node ../../scripts/package-game.mjs --portal crazygames
+node ../../scripts/package-game.mjs --portal crazygames --basic
+node ../../scripts/package-game.mjs --portal poki
+```
+
+### Portals That Need an ID After Creating the Draft Listing
+1. Create the game draft on the portal dashboard to get its ID(s).
+2. Paste the ID(s) into `games/<slug>/portals.json`:
+   ```json
+   {
+     "gamedistribution": { "gameId": "YOUR_GD_GAME_ID" },
+     "lagged": { "devId": "YOUR_DEV_ID", "publisherId": "YOUR_PUB_ID" },
+     "y8": { "appId": "YOUR_Y8_APP_ID", "gameId": "YOUR_Y8_GAME_ID" },
+     "gamemonetize": { "gameId": "YOUR_GM_GAME_ID" }
+   }
+   ```
+3. Run:
+   ```powershell
+   node ../../scripts/package-game.mjs --portal gamedistribution
+   node ../../scripts/package-game.mjs --portal lagged
+   node ../../scripts/package-game.mjs --portal y8
+   node ../../scripts/package-game.mjs --portal gamemonetize
+   ```
+   *(Running `npm run package:all` automatically builds any of these whose IDs are filled in `portals.json` and skips the ones still blank.)*
+
+---
+
+## 7. Sources
+- CrazyGames FAQ & requirements: https://docs.crazygames.com/faq/ , https://docs.crazygames.com/requirements/intro/ , https://docs.crazygames.com/requirements/quality/
+- Poki quality guidelines & SDK: https://sdk.poki.com/poki-quality-guidelines , https://sdk.poki.com/requirements
+- Playgama Bridge SDK v2 docs: https://wiki.playgama.com/playgama/bridge-sdk , https://github.com/Playgama/bridge
+- GameDistribution HTML5 SDK: https://github.com/GameDistribution/GD-HTML5
+- GamePix SDK v3: https://docs.gamepix.com/
+- Lagged HTML5 SDK: https://lagged.dev/
+- Y8 Minimal SDK 2.0 & upload: https://www.y8.com/upload , https://cdn.y8.com/minimal-sdk/2-0/y8.min.js
+- GameMonetize HTML5 SDK: https://github.com/GameMonetize/SDK-HTML5
+- Fortnite UEFN Creator Economy: https://create.fortnite.com/
+- Microsoft Store free individual registration & PWA: https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/ , https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/microsoft-store
 - Google Play spam / repetitive content: https://support.google.com/googleplay/android-developer/answer/9899034
-- Apple fee: https://developer.apple.com/support/fee-waiver
-- Apple 4.2 web wrappers (3rd-party): https://appflight.dev/learn/rejections/app-store-guideline-4-2-minimum-functionality/
+- Apple Developer Program fee: https://developer.apple.com/support/fee-waiver

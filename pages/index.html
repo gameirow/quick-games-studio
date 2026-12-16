@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quick Games Studio — Play Our HTML5 Games</title>
+  <style>
+    :root {
+      --bg: #0f111a;
+      --card: #181c2b;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f7f4ee;
+      --muted: #a6aec7;
+      --accent: #ffd34e;
+      --cta: #e63946;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1d2238 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 36px 20px 64px;
+    }
+    header {
+      max-width: 1120px;
+      margin: 0 auto 36px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 211, 78, 0.14);
+      border: 1px solid rgba(255, 211, 78, 0.35);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0 auto;
+      max-width: 580px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .grid {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255, 211, 78, 0.55);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: #10131f;
+    }
+    .body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 8px;
+    }
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .title-row h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .body p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      flex: 1;
+    }
+    .play {
+      margin-top: 8px;
+      align-self: flex-start;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ff585d 0%, var(--cta) 100%);
+      color: #fff;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    footer {
+      max-width: 1120px;
+      margin: 44px auto 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Quick Games Studio</div>
+    <h1>Instant Browser Games</h1>
+    <p>Play our 3D &amp; arcade HTML5 games right in your browser — no downloads, built for desktop and mobile.</p>
+  </header>
+
+  <main class="grid">
+    <a class="card" href="./drift-delivery-3d/">
+      <img class="thumb" src="./covers/drift-delivery-3d.png" alt="Drift Delivery 3D" loading="eager" />
+      <div class="body">
+        <div class="title-row">
+          <h2>Drift Delivery 3D</h2>
+          <span class="tag">3D Drift</span>
+        </div>
+        <p>Drift a stanced Japanese kei-truck across 12 Tokyo &amp; Japan GP circuits while balancing wobbling ramen, pizza, and grand pianos.</p>
+        <span class="play">▶ Play Now</span>
+      </div>
+    </a>
+
+    <a class="card" href="./yoink-that-cow/">
+      <img class="thumb" src="./covers/yoink-that-cow.png" alt="Yoink That Cow!" loading="eager" />
+      <div class="body">
+        <div class="title-row">
+          <h2>Yoink That Cow!</h2>
+          <span class="tag">3D Comedy</span>
+        </div>
+        <p>Fire your plunger cannon and reel runaway animals into the pen before time runs out across 8 unlockable biomes.</p>
+        <span class="play">▶ Play Now</span>
+      </div>
+    </a>
+
+    <a class="card" href="./yeet-and-upgrade/">
+      <img class="thumb" src="./covers/yeet-and-upgrade.png" alt="Yeet &amp; Upgrade" loading="eager" />
+      <div class="body">
+        <div class="title-row">
+          <h2>Yeet &amp; Upgrade</h2>
+          <span class="tag">Launch RPG</span>
+        </div>
+        <p>Slingshot an office intern out of Monday, upgrade rockets, wings, rides &amp; launchers, and fly all the way to Out of Office.</p>
+        <span class="play">▶ Play Now</span>
+      </div>
+    </a>
+
+    <a class="card" href="./chomp-crown/">
+      <img class="thumb" src="./covers/chomp-crown.png" alt="Chomp Crown" loading="lazy" />
+      <div class="body">
+        <div class="title-row">
+          <h2>Chomp Crown</h2>
+          <span class="tag">Arena Arcade</span>
+        </div>
+        <p>Cut off rival snakes &amp; bounty bosses, crack Mystery Eggs, trigger Hyper Fever, and climb the Trophy Road.</p>
+        <span class="play">▶ Play Now</span>
+      </div>
+    </a>
+
+    <a class="card" href="./neon-vine/">
+      <img class="thumb" src="./covers/neon-vine.png" alt="Neon Vine" loading="lazy" />
+      <div class="body">
+        <div class="title-row">
+          <h2>Neon Vine</h2>
+          <span class="tag">Cyber Snake</span>
+        </div>
+        <p>High-speed cyber-botanical grid snake with grazing, warp portals, Glitch Pods, and ×10 Overbloom combos.</p>
+        <span class="play">▶ Play Now</span>
+      </div>
+    </a>
+  </main>
+
+  <footer>Quick Games Studio · Auto-deployed via GitHub Pages</footer>
+</body>
+</html>

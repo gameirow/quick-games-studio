@@ -3219,7 +3219,7 @@ async function boot(): Promise<void> {
       /* SDK disabled on this domain */
     }
   }
-  if (ADS_OFF) ui.adsOff = true; // Basic Launch build: no ▶ AD buttons (no notice: nothing is blocked)
+  if (ADS_OFF || !portalSdk.hasRewardedAds) ui.adsOff = true; // Basic Launch / itch / banner-only portals: hide ▶ AD buttons cleanly
   applyMute();
   // CrazyGames: ad-blocked players play normally, but ad buttons that can't work are hidden (with a note).
   try {

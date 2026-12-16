@@ -8,7 +8,16 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "package": "tsc --noEmit && vite build && node scripts/package.mjs"
+    "package": "tsc --noEmit && vite build && node scripts/package.mjs",
+    "package:all": "node scripts/package.mjs --portal all",
+    "package:playgama": "node scripts/package.mjs --portal playgama",
+    "package:gamepix": "node scripts/package.mjs --portal gamepix",
+    "package:itch": "node scripts/package.mjs --portal itch",
+    "package:poki": "node scripts/package.mjs --portal poki",
+    "package:gd": "node scripts/package.mjs --portal gamedistribution",
+    "package:lagged": "node scripts/package.mjs --portal lagged",
+    "package:y8": "node scripts/package.mjs --portal y8",
+    "package:gm": "node scripts/package.mjs --portal gamemonetize"
   },
   "dependencies": {
     "three": "^0.174.0"

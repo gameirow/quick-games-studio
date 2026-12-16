@@ -1,0 +1,69 @@
+name: Deploy Studio Games to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build all playable games
+        env:
+          VITE_ADS: off
+          VITE_LEADERBOARD: off
+        run: |
+          mkdir -p _site/covers
+          cp pages/index.html _site/index.html
+          touch _site/.nojekyll
+
+          for game in drift-delivery-3d yoink-that-cow yeet-and-upgrade chomp-crown neon-vine; do
+            echo "=== Building $game ==="
+            (
+              cd "games/$game"
+              npm install --no-audit --no-fund
+              npm run build
+            )
+            mkdir -p "_site/$game"
+            cp -r "games/$game/dist/." "_site/$game/"
+          done
+
+          cp games/drift-delivery-3d/crazygames-upload/cover-landscape-1920x1080.png _site/covers/drift-delivery-3d.png
+          cp games/yoink-that-cow/crazygames-upload/cover-landscape-1920x1080.png _site/covers/yoink-that-cow.png
+          cp games/yeet-and-upgrade/crazygames-upload/cover-landscape-1920x1080.png _site/covers/yeet-and-upgrade.png
+          cp games/chomp-crown/public/art/thumbnail.png _site/covers/chomp-crown.png
+          cp games/neon-vine/public/art/thumbnail.png _site/covers/neon-vine.png
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

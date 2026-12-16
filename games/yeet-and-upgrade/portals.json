@@ -1,0 +1,17 @@
+{
+  "_comment": "Fill in portal-assigned IDs once you create a draft listing on each portal, then re-run `npm run package:all`.",
+  "gamedistribution": {
+    "gameId": ""
+  },
+  "lagged": {
+    "devId": "",
+    "publisherId": ""
+  },
+  "y8": {
+    "appId": "",
+    "gameId": ""
+  },
+  "gamemonetize": {
+    "gameId": ""
+  }
+}
