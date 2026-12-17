@@ -27,9 +27,10 @@ const tone = (f: (t: number) => number, env: (t: number) => number, shape = 1): 
   let ph = 0;
   for (let i = 0; i < d.length; i++) { const t = i / SR; ph += f(t) / SR; d[i] += Math.tanh(Math.sin(TAU * ph) * shape) * env(t); }
 };
+/** Noise through a one-pole low-pass. A cutoff under 0 Hz would make the filter grow without end, so it stops at 20 Hz. */
 const hiss = (cut: (t: number) => number, env: (t: number) => number): Gen => (d) => {
   let y = 0;
-  for (let i = 0; i < d.length; i++) { const t = i / SR; y += (noise() - y) * (1 - Math.exp((-TAU * cut(t)) / SR)); d[i] += y * env(t); }
+  for (let i = 0; i < d.length; i++) { const t = i / SR; y += (noise() - y) * (1 - Math.exp((-TAU * Math.max(20, cut(t))) / SR)); d[i] += y * env(t); }
 };
 const mix = (...g: Gen[]): Gen => (d) => g.forEach((x) => x(d));
 const ex = (tau: number) => (t: number) => Math.exp(-t / tau);
@@ -235,7 +236,7 @@ const GUN_R: Partial<Record<GunId, Record<string, [number, Gen, number]>>> = {
   flush: {
     flushShot: [0.6, mix(gain(R.thoomp![1], 0.9), at(gurgle(0.35, 140), 0.05)), 0.75],
     flushLever: [0.3, mix(clank(420), at(clank(300), 0.08)), 0.5], flushGurgle: [0.4, gurgle(0.35, 120), 0.6], flushClunk: [0.3, mix(tone((t) => 90 - 30 * t, ex(0.06), 2), gain(clank(220), 0.4)), 0.6],
-    flushFlush: [1.4, mix(hiss((t) => 700 + 900 * Math.sin(t * 9), (t) => Math.min(1, t / 0.15) * Math.max(0, 1 - t / 1.3) * 0.6), gurgle(1.2, 60)), 0.6],
+    flushFlush: [1.4, mix(hiss((t) => 700 + 500 * Math.sin(t * 9), (t) => Math.min(1, t / 0.15) * Math.max(0, 1 - t / 1.3) * 0.6), gurgle(1.2, 60)), 0.6],
     flushPipes: [0.9, mix(...[0, 0.15, 0.32, 0.5].map((t0, i) => at(tone(() => 70 + i * 9, ex(0.09), 3), t0)), hiss(() => 300, (t) => (t < 0.8 ? 0.15 : 0))), 0.6],
     flushRefill: [1, hiss((t) => 1200 + 2500 * t, (t) => Math.min(1, t / 0.1) * (t < 0.95 ? 0.4 : 0)), 0.45],
     flushPlop: [0.45, mix(tone((t) => 500 - 900 * t, (t) => (t < 0.09 ? 1 : 0), 1.3), at(gurgle(0.25, 200), 0.05)), 0.65],
