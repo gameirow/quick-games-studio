@@ -38,10 +38,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;user-select:no
 @keyframes pop{to{transform:translateX(-50%) scale(1.08)}}
 .float{position:absolute;left:2.6em;top:2.6em;font-size:1.7em;animation:up 1s forwards ease-out;text-shadow:0 .08em 0 #4a2a12}.cashy{left:auto;right:.9em;top:2.3em;font-size:1.2em;color:#ffe066}.good{color:#b6ff6a}.bad{color:#ff6a4a}
 @keyframes up{0%{transform:scale(.4);opacity:0}15%{transform:scale(1.2);opacity:1}100%{transform:translateY(-1.1em);opacity:0}}
-#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#2b170a66;font-size:clamp(13px,min(2.6vw,3.7vh),25px);font-weight:800;color:#5b3413}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#2b170a66;font-size:clamp(13px,min(2.6vw,3.7vh),25px);font-weight:800;color:#5b3413;overflow-y:auto}
 #over.show{display:flex}
 #againRow{display:flex;gap:.6em;justify-content:center;align-items:center;flex-wrap:wrap}
-#sheet{background:#f7e7c0;border:.3em solid #8a5528;border-radius:1em;box-shadow:0 .4em 0 #5f3817,0 1em 2em #0006;padding:.7em 1.6em 1.1em;text-align:center;min-width:15em;animation:drop .28s cubic-bezier(.2,1.5,.5,1)}
+#sheet{margin:auto;background:#f7e7c0;border:.3em solid #8a5528;border-radius:1em;box-shadow:0 .4em 0 #5f3817,0 1em 2em #0006;padding:.7em 1.6em 1.1em;text-align:center;min-width:15em;animation:drop .28s cubic-bezier(.2,1.5,.5,1)}
 @keyframes drop{from{transform:translateY(-2em) scale(.85);opacity:0}}
 #sheet h1{margin:0;font-size:2em;color:#c8371f}#sheet h2{margin:.25em 0 .1em;font-size:2.1em;line-height:1;color:#3f8a1e}#sheet h2 small{display:block;font-size:.4em;letter-spacing:.12em;color:#8a5528;margin-bottom:.25em}#sheet p{margin:.35em 0 .7em;font-size:.82em;color:#8a5528}
 .stars{font-size:2.3em;line-height:1.05}.stars i{font-style:normal;color:#d9c08c;display:inline-block}.stars .got{color:#f5a800;text-shadow:0 .05em 0 #a86a00;animation:star .4s backwards cubic-bezier(.2,1.8,.5,1)}

@@ -32,6 +32,8 @@ export class Hud {
   private face: Record<Kind, string>; private shown: Record<string, string> = {};
   constructor(face: Record<Kind, string>) {
     this.face = face; $('again').addEventListener('click', () => this.onAgain()); $('toShop').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onShop(); }); $('placeRow').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); this.onPlace(b.dataset.id!); });
+    // #over always fills the window, whatever the card's type size: refit whenever the window changes
+    new ResizeObserver(() => this.fit()).observe($('over'));
     $('over').addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#againRow,#placeRow')) this.skip(); });
     for (const id of ['btnSfx', 'btnMus', 'btnPause']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
     $('btnSfx').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleSfx(); });
@@ -71,6 +73,7 @@ export class Hud {
       ? `<div class="progHead"><span>Next: ${nextUnlock.label}</span><b>${nextUnlock.have}/${nextUnlock.need}</b></div><div class="progBar"><i style="width:${Math.min(100, Math.round((nextUnlock.have / Math.max(1, nextUnlock.need)) * 100))}%"></i></div>`
       : '';
     if (this.shown.placeProg !== progHtml) { $('placeProg').innerHTML = this.shown.placeProg = progHtml; $('placeProg').style.display = progHtml ? 'block' : 'none'; }
+    this.fit();
   }
   nudgePlace(): void { $('placeNote').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 250 }); }
   cash(n: number): void { this.text('cash', money(n)); }
@@ -99,33 +102,32 @@ export class Hud {
     const s = $('slime'); s.style.opacity = String(Math.min(1, slime * 1.7)); s.style.transform = slime > 0 ? `translateY(${((1 - slime) * 18).toFixed(1)}%)` : '';
   }
   /** The card adds itself up in front of you, line by line. A press anywhere on it skips to the end. */
-  results(r: Round, t: Tally, starPrize: number, record: boolean, total: number, coins: number, coinPay: number, meta?: ResultsMeta): void {
-    const next = STARS[t.stars], row = (a: string, b: string | number, c = '', cls = '') => `<tr class="${cls}"><td>${a}<td>${b}<td>${c}`, chorePrize = meta?.chorePrize ?? 0, extra = starPrize + chorePrize, earned = t.total + extra;
-    $('card').innerHTML = `<h1>TIME!</h1><div class="stars">${'<i>★</i>'.repeat(3)}</div><table>${row('Right animals', r.right, '$0')}${row('Orders filled', r.done, '$0')}${row('Wrong animals', r.wrong, '', r.wrong ? 'bad' : '')}${row('Accuracy', `${Math.round(t.accuracy * 100)}%`, `x${t.times}`)}${row('Coins grabbed', coins, '$0')}${row('Star prize', '', '$0', 'prize')}${row('Chores done', meta?.completed.length ?? 0, '$0', 'prize')}</table><h2><small>YOU EARN</small><span>$0</span></h2><p>${next ? `Next star: ${next} right animals${t.stars === 2 ? ', at most 1 wrong' : ''}` : 'All three stars!'}<br>You have ${money(total)}${meta && meta.choreMult > 1 ? ` · Chore pay ×${meta.choreMult.toFixed(2)}` : ''}</p>`;
+  results(r: Round, t: Tally, starPrize: number, record: boolean, _total: number, _coins: number, coinPay: number, meta?: ResultsMeta): void {
+    // short on purpose: three sums and one bonus, one goal, one chore. The cash is on the HUD already.
+    const next = STARS[t.stars], row = (a: string, b: string | number, c = '', cls = '') => `<tr class="${cls}"><td>${a}<td>${b}<td>${c}`;
+    const chorePrize = meta?.chorePrize ?? 0, bonus = coinPay + starPrize + chorePrize, base = t.total - coinPay, earned = t.total + starPrize + chorePrize;
+    $('card').innerHTML = `<h1>TIME!</h1><div class="stars">${'<i>★</i>'.repeat(3)}</div><table>${row('Right animals', r.right, '$0')}${row('Orders', r.done, '$0')}${row('Accuracy', `${Math.round(t.accuracy * 100)}%`, `x${t.times}`, r.wrong ? 'bad' : '')}${row('Bonus', '', '$0', 'prize')}</table><h2><small>YOU EARN</small><span>$0</span></h2><p>${next ? `Next star: ${next} right animals${t.stars === 2 ? ', at most 1 wrong' : ''}` : 'All three stars!'}</p>`;
     const rows = [...$('card').querySelectorAll('tr')], cell = (i: number) => rows[i].lastElementChild as HTMLElement, earn = $('card').querySelector('h2 span') as HTMLElement, stars = $('card').querySelectorAll('.stars i');
-    const starRow = rows[5], choreRow = rows[6];
-    if (!starPrize) starRow.remove();
-    if (!chorePrize) choreRow.remove();
-    const choresEl = $('chores');
-    if (meta && meta.chores.length) {
-      const doneLine = meta.completed.length ? `<div class="choreDone">✓ ${meta.completed.map((c) => `${c.label} (+${money(c.reward)})`).join(' · ')}</div>` : '';
-      const listHtml = meta.chores.map((c) => `<div class="choreChip"><div class="choreTop"><span>${c.label}</span><b>${c.progress}/${c.target}</b></div><div class="choreBar"><i style="width:${Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100))}%"></i></div></div>`).join('');
-      choresEl.innerHTML = `${doneLine}<div class="choreGrid">${listHtml}</div>`;
-      choresEl.style.display = 'block';
-    } else {
-      choresEl.innerHTML = '';
-      choresEl.style.display = 'none';
-    }
+    const bonusRow = rows[3]; if (!bonus) bonusRow.remove();
+    // one chore, the one nearest done
+    const near = (meta?.chores ?? []).filter((c) => c.progress < c.target).sort((a, b) => b.progress / b.target - a.progress / a.target)[0], choresEl = $('chores');
+    choresEl.innerHTML = near ? `<div class="choreTop"><span>Chore: ${near.label}</span><b>${near.progress}/${near.target}</b></div><div class="choreBar"><i style="width:${Math.min(100, Math.round((near.progress / Math.max(1, near.target)) * 100))}%"></i></div>` : '';
+    choresEl.style.display = near ? 'block' : 'none';
     $('toShop').classList.toggle('ready', Boolean(meta?.shopReady));
     const plan: [number, () => void][] = [], show = (i: number, to?: number) => () => { rows[i].classList.add('in'); if (to !== undefined) this.count(cell(i), 0, to, 250); this.onBeat('row', i); };
-    let at = 350; for (const [i, to] of [[0, r.animals], [1, r.orders], [2], [3], [4, coinPay]] as [number, number?][]) { plan.push([at, show(i, to)]); at += 280; }
-    plan.push([at += 80, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, t.total, 650); this.onBeat('earn'); }]); at += 700;
+    let at = 350; for (const [i, to] of [[0, r.animals], [1, r.orders], [2]] as [number, number?][]) { plan.push([at, show(i, to)]); at += 280; }
+    plan.push([at += 80, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, base, 650); this.onBeat('earn'); }]); at += 700;
     for (let n = 0; n < t.stars; n++) plan.push([at += 260, () => { stars[n].classList.add('got'); this.onBeat('star', n); }]);
-    let curTotal = t.total;
-    if (starPrize) { const from = curTotal, to = (curTotal += starPrize); plan.push([at += 340, () => { starRow.classList.add('in'); this.count(starRow.lastElementChild as HTMLElement, 0, starPrize, 250); this.count(earn, from, to, 420); this.onBeat('prize'); }]), at += 420; }
-    if (chorePrize) { const from = curTotal, to = earned; plan.push([at += 300, () => { choreRow.classList.add('in'); this.count(choreRow.lastElementChild as HTMLElement, 0, chorePrize, 250); this.count(earn, from, to, 420); this.onBeat('prize'); }]), at += 420; }
+    if (bonus) { plan.push([at += 340, () => { bonusRow.classList.add('in'); this.count(cell(3), 0, bonus, 250); this.count(earn, base, earned, 420); this.onBeat('prize'); }]); at += 420; }
     plan.push([at + 250, () => { $('card').classList.add('done'); if (record) { $('card').querySelector('h1')!.textContent = 'NEW RECORD!'; $('card').classList.add('record'); } this.onBeat('done', record ? 1 : 0); if (!t.stars) this.onBeat('nostars'); }]);
-    $('card').classList.remove('done', 'record'); $('over').classList.add('show'); this.play(plan);
+    $('card').classList.remove('done', 'record'); $('over').classList.add('show'); this.fit(); this.play(plan);
+  }
+  /** Shrinks the card's type until all of it fits: a short browser window, not only fullscreen. Everything on it is in em. */
+  fit(): void {
+    const o = $('over'), s = $('sheet'); if (!o.classList.contains('show')) return;
+    o.style.fontSize = ''; let f = parseFloat(getComputedStyle(o).fontSize);
+    // lines re-wrap as the type shrinks, so measure again after each try
+    for (let i = 0; i < 4 && f > 9; i++) { const k = Math.min((innerHeight * 0.94) / s.offsetHeight, (innerWidth * 0.96) / s.offsetWidth); if (k >= 1) break; f = Math.max(9, f * k * 0.98); o.style.fontSize = `${f.toFixed(1)}px`; }
   }
   /** Sound hooks for the card: row, earn, star, prize, done. Silent while skipping. */
   onBeat: (what: string, n?: number) => void = () => {};

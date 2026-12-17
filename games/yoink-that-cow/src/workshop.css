@@ -25,11 +25,8 @@
 #buy:active:not(:disabled),#shopPlay:active,#toShop:active{transform:translateY(.12em)}
 @media (max-aspect-ratio:1/1){#items button{min-width:5.2em}}
 
-#chores{margin:.15em 0 .55em;text-align:left}
-.choreDone{margin-bottom:.32em;padding:.22em .55em;border-radius:.45em;background:#e4f7c8;border:.1em solid #63b53a;color:#2f6d14;font-size:.66em;text-align:center}
-.choreGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32em}
-.choreChip{background:#fff4d8;border:.1em solid #d6b682;border-radius:.45em;padding:.24em .38em}
-.choreTop{display:flex;justify-content:space-between;gap:.25em;font-size:.56em;color:#5b3413;line-height:1.15}
+#chores{margin:.3em auto .55em;max-width:19em;text-align:left}
+.choreTop{display:flex;justify-content:space-between;gap:.25em;font-size:.66em;color:#5b3413;line-height:1.15}
 .choreTop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .choreTop b{color:#a85b0c;flex-shrink:0}
 .choreBar{margin-top:.18em;height:.28em;border-radius:.2em;background:#e4cfa6;overflow:hidden}
@@ -39,7 +36,6 @@
 .progHead b{color:#a85b0c}
 .progBar{height:.42em;border-radius:.3em;background:#dfc89d;overflow:hidden;border:.08em solid #b89158}
 .progBar i{display:block;height:100%;background:linear-gradient(90deg,#f2b824,#5db834)}
-@media (max-aspect-ratio:1/1){.choreGrid{grid-template-columns:1fr}}
 
 #placeRow{display:flex;gap:.35em;justify-content:center;flex-wrap:wrap;margin-top:.55em}
 #placeRow button{position:relative;font:inherit;font-size:.8em;color:#fff;border:0;border-radius:2em;padding:.3em .72em;cursor:pointer;opacity:.82;background:linear-gradient(#f2c23a,#d99a14);box-shadow:0 .15em 0 #8a5c06;text-shadow:0 .07em 0 #8a5c06}
