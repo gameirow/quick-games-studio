@@ -78,7 +78,8 @@ export class Rig {
       this.glows = [];
       for (const n of ['L', 'R'] as const) {
         const b = this.b[`eye${n}`]?.o; if (!b) continue;
-        b.getWorldScale(V); const s = Math.max(0.01, V.x), k = Math.max(0.75, this.eye), sp = new THREE.Sprite(glowMat);
+        // measured against the root: a pen guest that shrank away sits at 1% size, and must not get eyes 100× too big
+        b.getWorldScale(V); const own = V.x; this.root.getWorldScale(V); const s = Math.max(0.01, own / V.x), k = Math.max(0.75, this.eye), sp = new THREE.Sprite(glowMat);
         sp.scale.setScalar((0.62 * k) / s);
         sp.position.set(0, 0, (0.26 * k) / s);
         sp.renderOrder = 3;
