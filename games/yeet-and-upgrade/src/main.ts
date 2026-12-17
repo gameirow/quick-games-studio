@@ -260,12 +260,6 @@ season.festive = festive;
 if (festive && !save.hats.includes('santa')) {
   save.hats.push('santa');
   persist();
-  // Not over the title or the very first flight: wait for the first quiet moment after a run.
-  const tell = () => {
-    if (save.runs > 0 && !dreaming && state === 'aim') ui.toast('🎄 Holiday gift: a Santa Hat! Wear it from Looks.');
-    else window.setTimeout(tell, 1500);
-  };
-  window.setTimeout(tell, 1800);
 }
 
 // ---------------------------------------------------------------- canvas
@@ -988,7 +982,7 @@ function refreshAimHud(): void {
   ui.setUnlock(m ? `${lbl}${m.hat && !save.hats.includes(m.hat) ? ' 🎩' : ''}` : '', save.lapBest, m ? m.distance : 0, prev, g >= 0 ? ZONES[g].name : '', goalDist());
   ui.setTitle(RANKS[save.rank].icon, RANKS[save.rank].title);
   ui.setPromo(promotionReady() ? RANKS[save.rank + 1].title : null);
-  ui.setCoffee(coffeeActive ? 'active' : save.runs >= 2 ? 'offer' : 'hidden', coffeePrice(), save.cash >= coffeePrice());
+  ui.setCoffee(coffeeActive ? 'active' : save.runs >= 6 ? 'offer' : 'hidden', coffeePrice(), save.cash >= coffeePrice());
   if (challengesOn()) {
     if (ensureChallenges() || awardStarHats(null)) persist();
     const next = STAR_HATS.find((s) => !save.hats.includes(s.hat));
@@ -1012,9 +1006,9 @@ function resetChallengeRun(): void {
   chDone = [false, false, false];
 }
 resetChallengeRun();
-/** Challenges start after the first two launches, so the opening stays simple. */
+/** Challenges start once the basic loop is learned, so the opening stays simple. */
 function challengesOn(): boolean {
-  return save.runs >= 2;
+  return save.runs >= 8;
 }
 function chDef(k: ChallengeKind) {
   return CHALLENGES.find((d) => d.kind === k) ?? CHALLENGES[0];
@@ -1317,7 +1311,6 @@ function newRun(): void {
   run = makeRun();
   dayWeather = rollWeather();
   run.weather = dayWeather;
-  if (dayWeather !== 'clear') ui.toast(WEATHER_NAME[dayWeather]);
   notes = [];
   bolt = null;
   people = 0;
@@ -1361,7 +1354,7 @@ function launch(): void {
     save.coffee = false;
   }
   const p = pouchPos();
-  dreaming = !save.dreamed || dreamParam || clipDream;
+  dreaming = dreamParam || clipDream;
   dreamT = 0;
   run = dreaming ? new Run(dreamStats(), seed) : makeRun();
   if (!dreaming) {
@@ -1498,7 +1491,7 @@ function openSummary(): void {
   if (portalSdk.portal === 'gamepix') void portalSdk.submitPortalScore(Math.round(run.maxX));
   persist();
 
-  const caption = save.runs === 1 ? 'Monday: 1. You: 0. (Every run still pays!)' : CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)];
+  const caption = '';
 
   // Near-miss hook: "unfinished business" is what drives the next run.
   let nearMiss = '';
@@ -1521,24 +1514,18 @@ function openSummary(): void {
     record,
     caption,
     unlocks,
-    teaser: tomorrowTeaser(),
+    teaser: '',
     victory: victoryRun,
     victoryZone: goalDist() ? ZONES[RANKS[save.rank].goal].name : '',
     offerDouble: pay.total >= 25,
     nearMiss,
     smashed: run.smashed,
-    email: newZone > 0 ? ZONE_EMAILS[newZone] : null,
-    chain: run.maxChain,
+    email: null,
+    chain: 0,
   });
   if (record) audioJuice.playCombo(10);
-  if (save.runs > 1) {
-    const rating = rateFlight(run.maxX, bestAtLaunch, run.perfectBounces + run.perfectBursts + (run.perfectLaunch ? 1 : 0));
-    ui.addSummaryNote('⭐'.repeat(rating.stars), rating.text);
-  }
   if (save.gifts > 0) ui.addSummaryGift(save.gifts, () => void openGift());
   checkFeats(true);
-  const nf = closestFeat();
-  if (nf) ui.addSummaryNote('🔒', tf('Almost yours: {feat}', { feat: nf }));
   // Only runs that beat this week's best make a request; the rank lands on the open summary.
   void board.submit(run.maxX).then((r) => {
     if (!r) return;
@@ -2188,15 +2175,10 @@ function surpriseFx(e: SimEvent): void {
   const id = SURPRISES[e.power];
   const start = e.type === 'surprise';
   if (start) {
-    const firstTime = !save.surprises[id];
     const names: Record<SurpriseId, string> = { geese: 'GOOSE EXPRESS!', ufo: 'ABDUCTED!', jackpot: 'JACKPOT CLOUD!', drone: 'COFFEE DELIVERY!' };
     audioJuice.playChordFanfare();
     juice.addShake(0.3);
     popup(e.x, e.y - 3, names[id], '#fff46b', 1.6);
-    if (firstTime) {
-      const seen = SURPRISES.filter((s) => save.surprises[s]).length + 1;
-      ui.toast(tf('✨ NEW SURPRISE! {n}/{total}', { n: seen, total: SURPRISES.length }));
-    }
     reactFace('happy', 2.5);
     switch (id) {
       case 'geese':
@@ -2243,11 +2225,13 @@ function surpriseFx(e: SimEvent): void {
   }
 }
 
+/** Explainer cards were cut to keep the screen clean (kept for a quick revert). */
+const SHOW_THING_CARDS = false;
 /** Seconds until another "what's this?" card may show. */
 let thingCooldown = 0;
 /** The first time a new kind of thing comes into view ahead, explain it in a corner card (game slows briefly). */
 function checkNewThing(): void {
-  if (dreaming || thingCooldown > 0 || ui.shopOpen) return;
+  if (!SHOW_THING_CARDS || dreaming || thingCooldown > 0 || ui.shopOpen) return;
   const right = cam.x + cam.W / 2 / cam.ppm - 1;
   for (const p of run.props) {
     if (p.used || p.x < run.x + 3 || p.x > right) continue;
@@ -3509,3 +3493,6 @@ if (import.meta.env.DEV) {
 }
 
 void boot();
+
+// Parked while the screen is kept quiet (captions, emails, ratings, weather notes, teasers): kept for a quick revert.
+void [CAPTIONS, ZONE_EMAILS, rateFlight, WEATHER_NAME, closestFeat, tomorrowTeaser, newZone];

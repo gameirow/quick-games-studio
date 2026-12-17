@@ -243,7 +243,8 @@ export class UI {
     this.unlockLabel = el('span', 'lbl ol', 'Next unlock');
     this.unlockVal = el('span', 'val', '');
     this.weekendChip = el('span', 'chip', '');
-    row.append(this.unlockLabel, this.weekendChip, this.unlockVal);
+    // The "% to THE WEEKEND" chip is left out: one goal on screen (the next reward) is easier to read.
+    row.append(this.unlockLabel, this.unlockVal);
     const bar = el('div', 'bar');
     this.unlockFill = el('div');
     bar.appendChild(this.unlockFill);
@@ -501,7 +502,8 @@ export class UI {
     w.innerHTML = '';
     const title = d.victory ? `🎉 ${tr(d.victoryZone)}! 🎉` : d.record ? '⭐ NEW RECORD ⭐' : `${Math.round(d.distance)} m`;
     const { modal, body: p } = shell(title, d.victory ? 'green' : d.record ? 'red' : 'gold');
-    p.append(el('div', 'sub', d.victory ? 'Goal reached! Your promotion is ready.' : d.record ? `${Math.round(d.distance)} m! ${tr(d.caption)}` : d.caption));
+    const sub = d.victory ? 'Goal reached! Your promotion is ready.' : d.record ? `${Math.round(d.distance)} m!` : d.caption;
+    if (sub) p.append(el('div', 'sub', sub));
 
     let seq = 0;
     const note = (icon: string, text: string, cls = '') => {
