@@ -451,24 +451,94 @@ html, body {
   pointer-events: none;
 }
 #ui.lowfx .hud-mm-arrow { filter: none; }
-.speed-readout {
+/* ---------- Dial speedometer (static SVG; only fill arc + needle move) ---------- */
+.speedo {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  pointer-events: none;
+}
+.speedo-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.spd-face {
+  fill: rgba(14, 16, 26, 0.86);
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1;
+}
+.spd-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 6;
+}
+.spd-redzone {
+  fill: none;
+  stroke: rgba(239, 35, 60, 0.45);
+  stroke-width: 6;
+}
+.spd-fill {
+  fill: none;
+  stroke: #ffb020;
+  stroke-width: 6;
+  transition: stroke 0.2s;
+}
+.speedo.boosting .spd-fill {
+  stroke: #38e0ff;
+}
+.spd-tick {
+  stroke: rgba(255, 250, 240, 0.45);
+  stroke-width: 1;
+}
+.spd-tick.major {
+  stroke: #fffaf0;
+  stroke-width: 2;
+}
+.spd-tick.red {
+  stroke: #ff4d5e;
+}
+.spd-label {
+  fill: rgba(255, 250, 240, 0.7);
+  font-size: 7.5px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.spd-needle {
+  transform-origin: 60px 60px;
+  transform-box: view-box;
+}
+.spd-needle line {
+  stroke: #ff3b4e;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.spd-hub {
+  fill: #fffaf0;
+  stroke: #141226;
+  stroke-width: 1.5;
+}
+.speedo-readout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 84px;
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 6px 13px;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
 }
 .speed-val {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   font-style: italic;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  color: #fffaf0;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
 }
 .speed-unit {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -2494,7 +2564,88 @@ html, body {
   color: #ffd34e;
   font-size: 11px;
   font-weight: 900;
-  margin-bottom: 6px;
+  margin: 0 3px 12px;
+}
+/* One plain sentence under a failed run's title: why it ended, what to do. */
+.sum-fail-hint {
+  color: #fffaf0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 3px 14px;
+}
+.stat-grid.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* ---------- Pre-drive mission brief ---------- */
+.modal-panel.brief-panel {
+  width: min(440px, 93vw);
+}
+.brief-title {
+  font-size: clamp(22px, 4vw, 28px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #ffd34e;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+  margin: 2px 3px 14px;
+}
+.brief-list {
+  list-style: none;
+  margin: 0 3px 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.brief-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: #fffaf0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.brief-list b {
+  color: #ffd34e;
+}
+.brief-ico {
+  font-size: 20px;
+  line-height: 1;
+  flex: none;
+  width: 26px;
+  text-align: center;
+}
+.brief-controls {
+  color: rgba(255, 250, 240, 0.75);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 3px 16px;
+  line-height: 2;
+}
+.brief-key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 7px;
+  margin: 0 3px 0 6px;
+  border: 1.5px solid rgba(255, 250, 240, 0.55);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  color: #fffaf0;
+  font-weight: 900;
+  text-align: center;
+}
+.brief-key:first-child {
+  margin-left: 0;
+}
+#ui button.brief-go {
+  display: block;
+  width: calc(100% - 12px);
+  margin: 0 auto 4px;
+  font-size: 17px;
+  padding: 13px 18px;
 }
 .sum-contracts-grid {
   display: grid;
@@ -2543,6 +2694,9 @@ html, body {
   .hud-center { width: min(210px, 40vw); }
   .pill.rival-pill { display: none !important; }
   .hud-bottom-left { bottom: calc(var(--sb) + 78px); }
+  .speedo { width: 110px; height: 110px; }
+  .speedo-readout { top: 62px; }
+  .speed-val { font-size: 19px; }
   .hud-minimap {
     top: calc(var(--st) + 46px);
     bottom: auto;

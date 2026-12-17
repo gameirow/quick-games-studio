@@ -509,8 +509,8 @@ function stepGradualTutorial(dt: number): void {
       step: 1,
       total: 4,
       keys: [{ label: 'A' }, { label: 'D' }],
-      title: 'Steer & Protect Cargo',
-      desc: 'Deliver merch intact — crashes knock boxes off and damage HP.',
+      title: 'Steer & Keep Your Boxes',
+      desc: 'Crashes knock boxes off the truck. Get them to the finish!',
     },
     2: {
       step: 2,
@@ -667,18 +667,40 @@ function snapCameraToVehicle(): void {
   camera.lookAt(camLook);
 }
 
+/** True while the pre-drive "deliver the boxes" card is up (the run is held in 'paused' mode). */
+let briefOpen = false;
+
 function beginActiveDrive(): void {
   clearInput();
-  mode = 'playing';
-  audio.setFocus('play');
-  portalSdk.gameplayStart();
   if (!trafficModelsUnlocked) {
     trafficModelsUnlocked = true;
     traffic.enableModelLoading();
   }
   ui.setMinimapTrack(activeOrder, track.samples);
   ui.showGameplay(activeOrder, save);
+  // New players get a plain "what am I doing?" card before the truck moves.
+  if (!clipMode && save.runsCompleted < 2) {
+    mode = 'paused';
+    briefOpen = true;
+    ui.showMissionBrief(activeOrder, closeMissionBrief);
+    return;
+  }
+  goLive();
+}
+
+function goLive(): void {
+  mode = 'playing';
+  audio.setFocus('play');
+  portalSdk.gameplayStart();
   startGradualTutorial();
+}
+
+function closeMissionBrief(): void {
+  if (!briefOpen) return;
+  briefOpen = false;
+  clearInput();
+  ui.hideModal();
+  goLive();
 }
 
 function startOrder(orderId: number): void {
@@ -687,9 +709,11 @@ function startOrder(orderId: number): void {
   save.currentOrder = safeId;
   audio.unlockAndStartMusic();
   audio.playClick();
-  const song = loadOrderWorld(safeId);
+  loadOrderWorld(safeId);
   beginActiveDrive();
-  if (!clipMode) ui.showToast(`♪ ${song.title} · ${song.jpTitle}`);
+  if (!clipMode && !briefOpen && !activeOrder.isEndless) {
+    ui.showToast(`📦 Get all ${getCargoDef().pieces} boxes to the 🏁 finish!`);
+  }
 }
 
 function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
@@ -1047,6 +1071,10 @@ const ui = new GameUI(
       persistSave(save);
     },
     onPauseToggle: () => {
+      if (briefOpen) {
+        closeMissionBrief();
+        return;
+      }
       if (mode === 'playing') {
         clearInput();
         mode = 'paused';
@@ -1114,6 +1142,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'Enter') {
       startOrder(save.currentOrder);
     }
+    return;
+  }
+  if (briefOpen) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') closeMissionBrief();
     return;
   }
   if ((mode === 'playing' || mode === 'summary') && e.code === 'KeyR') {
@@ -1324,7 +1356,7 @@ void portalSdk
     onResume: () => {
       adMuted = false;
       syncEffectiveMute();
-      if (mode === 'paused') mode = 'playing';
+      if (mode === 'paused' && !briefOpen) mode = 'playing';
     },
     onMute: (m) => {
       adMuted = m;
@@ -1375,9 +1407,9 @@ ui.setMinimapTrack(activeOrder, track.samples);
 snapCameraToVehicle();
 if (clipMode) {
   startOrder(save.currentOrder);
-} else if (!save.sawIntroShowcase) {
-  startTutorialShowcase(0);
 } else {
+  // No auto-playing intro video: the mission brief explains the goal when the first run starts.
+  // The video showcase is still available from the TUTORIAL button.
   ui.showTitle(save);
 }
 

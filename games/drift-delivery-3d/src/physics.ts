@@ -67,6 +67,9 @@ export interface UpgradeLevels {
   armor: number;
 }
 
+/** Turn rate (rad/s) while airborne: ~70% of ground grip steering, enough to line up a landing. */
+const AIR_STEER = 0.55;
+
 function wrapAngle(a: number): number {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
@@ -347,8 +350,9 @@ export class DriftPhysics {
 
     this.runTime += dt;
 
-    const baseTopSpeed = vehicle.topSpeed * (1 + upgrades.engine * 0.05);
-    const boostAdd = 13.5 + upgrades.engine * 1.4;
+    const mapSpeed = order.speedScale ?? 1;
+    const baseTopSpeed = vehicle.topSpeed * (1 + upgrades.engine * 0.05) * mapSpeed;
+    const boostAdd = (13.5 + upgrades.engine * 1.4) * mapSpeed;
     // Keep handling bonus crisp & controllable (capped so upgraded fast cars never turn twitchy!)
     const handling = Math.min(1.18, 0.92 + (vehicle.handling - 1.0) * 0.45 + upgrades.tires * 0.025);
     const chargeSpeed = 1 + upgrades.tires * 0.09;
@@ -406,7 +410,11 @@ export class DriftPhysics {
 
     let turnRate = 0;
 
-    if (input.drift && !this.airborn && this.speed > 11) {
+    if (input.drift && this.isDrifting && this.airborn) {
+      // Mid-air while drifting: keep the drift (and its charge) alive through the jump and allow a
+      // modest amount of steering so the player can line up the landing.
+      turnRate = this.steerSmooth * AIR_STEER * handling;
+    } else if (input.drift && !this.airborn && this.speed > 11) {
       // Lock drift direction ONLY when the player actively steers Left or Right (NEVER yank randomly!)
       if (!this.isDrifting) {
         if (Math.abs(rawSteer) > 0.1) {
@@ -479,8 +487,7 @@ export class DriftPhysics {
       this.driftTier = 0;
 
       // Smooth, predictable grip steering for straights & traffic weaving
-      const airFactor = this.airborn ? 0.25 : 1.0;
-      turnRate = this.steerSmooth * 0.78 * handling * airFactor;
+      turnRate = this.steerSmooth * (this.airborn ? AIR_STEER : 0.78) * handling;
       this.slipAngle = THREE.MathUtils.lerp(this.slipAngle, this.steerSmooth * 0.05, Math.min(1, dt * 11));
     }
 
@@ -489,7 +496,7 @@ export class DriftPhysics {
     this.heading = wrapAngle(this.travelYaw + this.slipAngle);
 
     // Momentum-preserving Arcade Speed (drifting carries extra flow speed!)
-    const nitroAdd = this.isUsingNitro ? 15.5 + upgrades.engine * 1.2 : 0;
+    const nitroAdd = this.isUsingNitro ? (15.5 + upgrades.engine * 1.2) * mapSpeed : 0;
     const turboAdd = this.boostTimer > 0 ? this.boostStrength : 0;
     const driftFlowBonus = this.isDrifting ? 2.8 : 0;
     const targetSpd = input.brake ? baseTopSpeed * 0.35 : baseTopSpeed + Math.max(turboAdd, nitroAdd) + driftFlowBonus;

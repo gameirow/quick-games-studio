@@ -119,6 +119,51 @@ function medalBadge(m: MedalRank): { icon: string; name: string; jp: string; col
 }
 
 const ARC_LEN = 165;
+
+/** Speedometer dial: 0..SPEEDO_MAX km/h over a 240° sweep, red zone from SPEEDO_RED. */
+const SPEEDO_MAX = 200;
+const SPEEDO_RED = 160;
+const SPEEDO_SWEEP = 240;
+
+function speedoPoint(frac: number, r: number): [number, number] {
+  const a = ((150 + SPEEDO_SWEEP * frac) * Math.PI) / 180;
+  return [60 + r * Math.cos(a), 60 + r * Math.sin(a)];
+}
+
+function speedoArc(from: number, to: number, r: number): string {
+  const [x0, y0] = speedoPoint(from, r);
+  const [x1, y1] = speedoPoint(to, r);
+  const large = SPEEDO_SWEEP * (to - from) > 180 ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+/** Static dial markup (ticks + labels built once); only the fill arc and needle change per frame. */
+function buildSpeedoSvg(): string {
+  let ticks = '';
+  for (let v = 0; v <= SPEEDO_MAX; v += 10) {
+    const f = v / SPEEDO_MAX;
+    const major = v % 50 === 0;
+    const [xa, ya] = speedoPoint(f, 41);
+    const [xb, yb] = speedoPoint(f, major ? 34 : 37.5);
+    ticks += `<line x1="${xa.toFixed(2)}" y1="${ya.toFixed(2)}" x2="${xb.toFixed(2)}" y2="${yb.toFixed(2)}" class="${major ? 'spd-tick major' : 'spd-tick'}${v >= SPEEDO_RED ? ' red' : ''}"/>`;
+    if (major) {
+      const [xl, yl] = speedoPoint(f, 26);
+      ticks += `<text x="${xl.toFixed(2)}" y="${(yl + 3).toFixed(2)}" class="spd-label">${v}</text>`;
+    }
+  }
+  return `
+    <svg class="speedo-svg" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="56" class="spd-face"/>
+      <path d="${speedoArc(0, 1, 48)}" class="spd-track"/>
+      <path d="${speedoArc(SPEEDO_RED / SPEEDO_MAX, 1, 48)}" class="spd-redzone"/>
+      <path d="${speedoArc(0, 1, 48)}" class="spd-fill" id="spd-fill" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      ${ticks}
+      <g class="spd-needle" id="spd-needle" style="transform: rotate(-120deg)">
+        <line x1="60" y1="66" x2="60" y2="17"/>
+      </g>
+      <circle cx="60" cy="60" r="4.5" class="spd-hub"/>
+    </svg>`;
+}
 const svgSilhouetteCache = new Map<string, string>();
 
 function padOrderNum(id: number): string {
@@ -245,6 +290,9 @@ export class GameUI {
   private readonly stabFillEl: HTMLElement;
   private readonly timerEl: HTMLElement;
   private readonly speedValEl: HTMLElement;
+  private readonly speedoEl: HTMLElement;
+  private readonly speedoFillEl: SVGPathElement;
+  private readonly speedoNeedleEl: SVGGElement;
   private readonly driftCalloutEl: HTMLElement;
   private readonly cornerWarnEl: HTMLElement;
   private readonly cashoutBtnEl: HTMLButtonElement;
@@ -353,9 +401,12 @@ export class GameUI {
       <div class="drift-callout ol hidden" id="drift-callout"></div>
 
       <div class="hud-bottom-left hidden" id="hud-bl">
-        <div class="speed-readout">
-          <span class="speed-val" id="hud-speed-val">0</span>
-          <span class="speed-unit">KM/H</span>
+        <div class="speedo" id="hud-speedo">
+          ${buildSpeedoSvg()}
+          <div class="speedo-readout">
+            <span class="speed-val" id="hud-speed-val">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
         </div>
       </div>
 
@@ -402,6 +453,9 @@ export class GameUI {
     this.stabFillEl = root.querySelector('#stab-fill')!;
     this.timerEl = root.querySelector('#hud-timer')!;
     this.speedValEl = root.querySelector('#hud-speed-val')!;
+    this.speedoEl = root.querySelector('#hud-speedo')!;
+    this.speedoFillEl = root.querySelector('#spd-fill') as unknown as SVGPathElement;
+    this.speedoNeedleEl = root.querySelector('#spd-needle') as unknown as SVGGElement;
     this.driftCalloutEl = root.querySelector('#drift-callout')!;
     this.cornerWarnEl = root.querySelector('#corner-warn')!;
     this.cashoutBtnEl = root.querySelector('#btn-hud-cashout')!;
@@ -1004,6 +1058,10 @@ export class GameUI {
     }
 
     this.speedValEl.textContent = `${Math.round(params.speedKmh)}`;
+    const spdFrac = Math.max(0, Math.min(1, params.speedKmh / SPEEDO_MAX));
+    this.speedoFillEl.style.strokeDashoffset = `${(100 * (1 - spdFrac)).toFixed(1)}`;
+    this.speedoNeedleEl.style.transform = `rotate(${(-SPEEDO_SWEEP / 2 + SPEEDO_SWEEP * spdFrac).toFixed(1)}deg)`;
+    this.speedoEl.classList.toggle('boosting', params.isUsingNitro || params.boostTimer > 0);
 
     const setArc = (el: SVGPathElement, frac: number) => {
       const clamped = Math.max(0, Math.min(1, frac));
@@ -1111,7 +1169,16 @@ export class GameUI {
               ? '無限'
               : '完走';
 
-    const nextVeh = VEHICLES.find((v) => !save.unlockedVehicles.includes(v.id));
+    // One plain-language line telling the player why the run ended and what to do next.
+    const failHint =
+      sum.reason === 'exploded'
+        ? 'Your truck took too much damage. Steer clear of walls and traffic.'
+        : sum.reason === 'spilled'
+          ? 'All your boxes fell off! Crashes and hard hits knock them loose.'
+          : sum.reason === 'timeout'
+            ? 'Reach the 🏁 finish gate before the timer runs out.'
+            : '';
+
     const shopReady = hasAffordableUpgradeOrVehicle(save.coins, save.unlockedVehicles, save.upgrades);
 
     let stageUnlockHtml = '';
@@ -1136,51 +1203,11 @@ export class GameUI {
       `;
     }
 
-    let unlockHtml = '';
-    if (nextVeh) {
-      const pct = Math.min(100, Math.round((save.coins / nextVeh.cost) * 100));
-      const rem = Math.max(0, nextVeh.cost - save.coins);
-      unlockHtml = `
-        <div class="unlock-bar-box">
-          <div class="unlock-bar-in">
-            <div class="unlock-bar-row">
-              <span>${rem === 0 ? `READY TO UNLOCK <b>${esc(nextVeh.name)}</b>` : `NEXT RIDE · <b>${esc(nextVeh.name)}</b>`}</span>
-              ${rem === 0 ? `<span class="unlock-badge-ready">UNLOCKABLE!</span>` : `<span style="color:#c91e32;font-weight:900;font-variant-numeric:tabular-nums">🪙 ${rem.toLocaleString()} LEFT</span>`}
-            </div>
-            <div class="unlock-bar-track"><div class="unlock-bar-fill" style="width:${pct}%"></div></div>
-          </div>
-        </div>
-      `;
-    }
-
-    const contractRowsHtml = save.contracts
-      .map((c) => {
-        const pct = Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100));
-        return `
-          <div class="sum-contract-chip">
-            <div class="sum-contract-top">
-              <span>${esc(c.label)}</span>
-              <b>${Math.min(c.progress, c.target)}/${c.target}</b>
-            </div>
-            <div class="sum-contract-bar"><div style="width:${pct}%"></div></div>
-          </div>
-        `;
-      })
-      .join('');
-
-    const completedContractBanner =
+    // Only mention contracts when one was actually finished this run.
+    const contractsStripHtml =
       sum.completedContracts.length > 0
         ? `<div class="sum-contract-done">📋 ${sum.completedContracts.map((c) => `${esc(c.label)} (+${c.rewardCoins} 🪙)`).join(' · ')}</div>`
         : '';
-
-    const contractsStripHtml = `
-      <div class="sum-contracts-box">
-        <div class="sum-contracts-in">
-          ${completedContractBanner}
-          <div class="sum-contracts-grid">${contractRowsHtml}</div>
-        </div>
-      </div>
-    `;
 
     const hasNext = !sum.isEndless && sum.won && getNextDeliveryOrderId(sum.order.id) !== null;
     const showReel = sum.won && sum.spinnerBonus > 0;
@@ -1215,8 +1242,8 @@ export class GameUI {
       : '';
 
     const medalSubText = sum.isEndless
-      ? `∞ ENDLESS GP · ${sum.runTime.toFixed(1)}s · ${sum.nearMisses} Passes · ${sum.smashes} Smashes`
-      : `${sum.runTime.toFixed(1)}s (Par ${sum.order.parTime}s) · ${sum.cargoRemaining}/${sum.cargoTotal} Cargo · ${sum.nearMisses} Passes`;
+      ? `∞ ENDLESS GP · ${sum.runTime.toFixed(1)}s`
+      : `${sum.runTime.toFixed(1)}s · ${sum.cargoRemaining}/${sum.cargoTotal} boxes delivered`;
 
     this.modalEl.innerHTML = `
       <div class="modal-panel ${isFailTone ? 'jp-modal-fail' : ''}">
@@ -1224,7 +1251,7 @@ export class GameUI {
         <div class="jp-modal-body">
           <div class="modal-head ${isFailTone ? 'fail' : ''}">
             <div class="modal-head-left">
-              <div class="modal-eyebrow">${eyebrowText}</div>
+              ${isFailTone ? '' : `<div class="modal-eyebrow">${eyebrowText}</div>`}
               <div class="modal-title ${isFailTone ? 'fail' : 'win'}">${titleText}</div>
             </div>
             <div class="modal-head-right">
@@ -1232,7 +1259,11 @@ export class GameUI {
             </div>
           </div>
 
-          <div class="medal-banner" style="border-left-color:${badge.color}">
+          ${failHint ? `<div class="sum-fail-hint">${failHint}</div>` : ''}
+
+          ${
+            sum.won
+              ? `<div class="medal-banner" style="border-left-color:${badge.color}">
             <div class="medal-banner-in">
               <div class="medal-left">
                 <div class="medal-icon">${badge.icon}</div>
@@ -1243,19 +1274,19 @@ export class GameUI {
               </div>
               <div class="jp-hanko">${badge.jp}</div>
             </div>
-          </div>
+          </div>`
+              : ''
+          }
 
           ${stageUnlockHtml}
 
           ${reelHtml}
 
-          <div class="stat-grid">
+          <div class="stat-grid two">
             <div class="stat-tile"><div class="stat-tile-in"><small>EARNED</small><b id="rollup-cash" style="color:#ffd34e">+${(sum.totalCash - (showReel ? sum.spinnerBonus : 0)).toLocaleString()}</b></div></div>
             <div class="stat-tile"><div class="stat-tile-in"><small>SCORE${sum.isNewBest ? `<span class="stat-new-tag">NEW</span>` : ''}</small><b>${sum.score.toLocaleString()}</b></div></div>
-            <div class="stat-tile"><div class="stat-tile-in"><small>DRIFT / SMASH</small><b>${Math.round(sum.driftMeters)}m / ${sum.smashes}</b></div></div>
           </div>
 
-          ${unlockHtml}
           ${contractsStripHtml}
 
           <div class="modal-buttons">
@@ -1730,6 +1761,38 @@ export class GameUI {
     this.modalEl.querySelector('#p-cashout')?.addEventListener('click', () => this.handlers.onCashOutEndless());
     this.modalEl.querySelector('#p-retry')!.addEventListener('click', () => this.handlers.onRetry());
     this.modalEl.querySelector('#p-menu')!.addEventListener('click', () => this.handlers.onGoTitle());
+  }
+
+  /**
+   * Pre-drive mission card: says plainly what the goal is (get the boxes to the finish) before the
+   * truck moves. The run waits behind it until the player presses GO (or Space / Enter).
+   */
+  public showMissionBrief(order: OrderDef, onGo: () => void): void {
+    const cargo = CARGOS[order.cargoId];
+    const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
+    const controls = isTouch
+      ? `<span class="brief-key">◀ ▶</span> steer <span class="brief-key">DRIFT</span> slide round corners <span class="brief-key">⚡</span> nitro`
+      : `<span class="brief-key">A</span><span class="brief-key">D</span> steer <span class="brief-key">SPACE</span> drift <span class="brief-key">SHIFT</span> nitro`;
+    const goal = order.isEndless
+      ? `Keep your ${cargo.pieces} boxes on the truck for as many laps as you can.`
+      : `Carry your <b>${cargo.pieces} boxes</b> once around the track to the <b>🏁 finish gate</b>.`;
+
+    this.modalEl.classList.remove('hidden');
+    this.modalEl.innerHTML = `
+      <div class="modal-panel jp-modal-compact brief-panel">
+        <div class="jp-modal-body">
+          <div class="brief-title">📦 DELIVER THE BOXES!</div>
+          <ul class="brief-list">
+            <li><span class="brief-ico">🚚</span><span>${goal}</span></li>
+            <li><span class="brief-ico">💥</span><span>Crashes knock boxes off. Lose them all and the delivery fails.</span></li>
+            ${order.isEndless ? '' : `<li><span class="brief-ico">⏱</span><span>Make it before the timer runs out.</span></li>`}
+          </ul>
+          <div class="brief-controls">${controls}</div>
+          <button class="jp-m-cta brief-go" id="brief-go"><span>GO! ▶</span></button>
+        </div>
+      </div>
+    `;
+    this.modalEl.querySelector('#brief-go')!.addEventListener('click', () => onGo());
   }
 
   public hideModal(): void {

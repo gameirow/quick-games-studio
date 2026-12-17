@@ -235,6 +235,8 @@ export interface OrderDef {
   trafficCount: number;
   pedestrianCount: number;
   isSmashRush?: boolean;
+  /** Multiplier on top speed, boost and nitro for this map (default 1). Below 1 = gentler learning map. */
+  speedScale?: number;
 }
 
 export interface UpgradeDef {
@@ -516,9 +518,11 @@ export const ORDERS: OrderDef[] = [
     subtitle: 'All-curve bay horseshoe · 12 drift corners & curved bay bridge',
     pacing: 'intro',
     cargoId: 'ramen',
-    parTime: 66,
-    timeLimit: 114,
+    parTime: 78,
+    timeLimit: 134,
     baseCash: 185,
+    // First map is the learning map: ~18% slower, fewer boost pads and less traffic.
+    speedScale: 0.82,
     roadHalfWidth: 9.4,
     closedLoop: true,
     lapsToWin: 1,
@@ -535,10 +539,10 @@ export const ORDERS: OrderDef[] = [
       { from: 0.80, to: 1.0, kind: 'plaza' },
     ],
     ramps: [0.34, 0.72],
-    boosts: [0.05, 0.24, 0.48, 0.68, 0.88],
+    boosts: [0.24, 0.68],
     nitroPickups: [0.09, 0.21, 0.36, 0.52, 0.66, 0.82, 0.93],
     smashDensity: 1.2,
-    trafficCount: 14,
+    trafficCount: 9,
     pedestrianCount: 36,
   },
   {
