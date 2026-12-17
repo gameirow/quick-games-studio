@@ -6,9 +6,9 @@ from animal import *
 BLACK, WHITE, DARK, RED = lin(0x160c08), lin(0xfffdf8), lin(0x2e1a12), lin(0x6b1f22)
 
 class Beast:
-    def __init__(self, name, height, top, ground, views, erase, mid):
-        """height in metres from `ground` up to `top` (pixels). mid: the middle of the body (side x, y)."""
-        self.name, self.K = name, height / (ground - top); self.sheet = Sheet(f'{name}.jpeg', views, erase, ground, self.K)
+    def __init__(self, name, height, top, ground, views, erase, mid, sheet=None):
+        """height in metres from `ground` up to `top` (pixels). mid: the middle of the body (side x, y). sheet: the picture's file, when it is not <name>.jpeg."""
+        self.name, self.K = name, height / (ground - top); self.sheet = Sheet(sheet or f'{name}.jpeg', views, erase, ground, self.K)
         self.x, self.parts = Extras(), []; self.bones = {'root': (None, (0, 0, 0)), 'body': ('root', self.P(*mid))}; self.mid = mid
     def P(self, side, y, x=0): return self.sheet.at(side, y, x)
     def row(self, side, y, r, w, x=0): return (*self.P(side, y, x), r * self.K, w * self.K)

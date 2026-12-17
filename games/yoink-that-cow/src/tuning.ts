@@ -19,11 +19,11 @@ export const GUN = { speed: 135, reach: 175, forgive: { mouse: 0.2, touch: 0.45 
 /** How many of each are in the field, by order number. */
 export const CROWD: Record<Kind, (level: number) => number> = {
   chicken: () => 4, cow: () => 4, pig: (l) => (l >= 2 ? 3 : 2), giraffe: () => 3,
-  skunk: (l) => Math.min(5, 1 + l), goat: (l) => (l >= 5 ? 3 : l >= 3 ? 2 : l >= 2 ? 1 : 0), bull: (l) => (l >= 6 ? 2 : l >= 4 ? 1 : 0), alien: (l) => (l >= 3 ? 2 : 1),
+  skunk: (l) => Math.min(5, 1 + l), goat: (l) => (l >= 5 ? 3 : l >= 3 ? 2 : l >= 2 ? 1 : 0), bull: (l) => (l >= 6 ? 2 : l >= 4 ? 1 : 0), alien: (l) => (l >= 3 ? 2 : 1), reindeer: () => 3, polar: (l) => (l >= 6 ? 2 : l >= 3 ? 1 : 0),
 };
 /** Metres the camera shows around a hooked animal, and how hard it hits the ground. */
-export const CLOSE: Record<Kind, number> = { chicken: 5, skunk: 6, pig: 8, goat: 9, cow: 10, giraffe: 13, bull: 12, alien: 10 };
-export const WEIGHT: Record<Kind, number> = { chicken: 0.35, skunk: 0.4, pig: 0.7, goat: 0.75, cow: 0.9, giraffe: 1, bull: 1, alien: 0.85 };
+export const CLOSE: Record<Kind, number> = { chicken: 5, skunk: 6, pig: 8, goat: 9, cow: 10, giraffe: 13, bull: 12, alien: 10, reindeer: 12, polar: 12 };
+export const WEIGHT: Record<Kind, number> = { chicken: 0.35, skunk: 0.4, pig: 0.7, goat: 0.75, cow: 0.9, giraffe: 1, bull: 1, alien: 0.85, reindeer: 0.85, polar: 1 };
 /** Coins and power-ups: never more than one line and one power-up at a time. Seconds of round time. */
 export const PICKUP = {
   first: 10, gap: [12, 18] as const, life: 8, clocks: 2, gold: 1 / 3, clock: 5, bell: 5, hay: 12,
@@ -37,7 +37,7 @@ export const JUMP: Partial<Record<Kind, { from: number; height: number; every: r
 };
 export const SQUASH = 0.32;
 /** Moon Farm's fishbowl helmets: radius, and how far up and forward of the head bone the bowl's middle sits, in metres. */
-export const HELM: Record<Kind, readonly [number, number, number]> = { chicken: [0.38, 0.2, 0.05], pig: [0.58, 0.08, 0.26], cow: [0.72, 0.15, 0.3], giraffe: [0.78, 0.32, 0.15], skunk: [0.42, 0.12, 0.12], goat: [0.55, 0.15, 0.15], bull: [0.78, 0.18, 0.22], alien: [0.76, 0.18, 0.3] };
+export const HELM: Record<Kind, readonly [number, number, number]> = { chicken: [0.38, 0.2, 0.05], pig: [0.58, 0.08, 0.26], cow: [0.72, 0.15, 0.3], giraffe: [0.78, 0.32, 0.15], skunk: [0.42, 0.12, 0.12], goat: [0.55, 0.15, 0.15], bull: [0.78, 0.18, 0.22], alien: [0.76, 0.18, 0.3], reindeer: [0.62, 0.22, 0.28], polar: [0.8, 0.18, 0.3] };
 /** How often the joke sounds come: share of right landings that end in birds, a cuckoo or a wobble. */
 export const FUNNY = { dazed: 0.35 };
 /** Weak devices: judge 90 frames at a time; if one in ten takes longer than slowFrame seconds, give up a look, then wait settle seconds. */

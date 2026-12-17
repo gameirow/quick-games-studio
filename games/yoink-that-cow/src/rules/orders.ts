@@ -1,5 +1,5 @@
 /** The round itself: clock, orders, streak and prices. No pictures, no sound: tested with Node. */
-export type Kind = 'chicken' | 'pig' | 'cow' | 'giraffe' | 'skunk' | 'goat' | 'bull' | 'alien';
+export type Kind = 'chicken' | 'pig' | 'cow' | 'giraffe' | 'skunk' | 'goat' | 'bull' | 'alien' | 'reindeer' | 'polar';
 export interface Item { kind: Kind; need: number; got: number; /** Right ones still flying. */ air: number }
 export interface Landed { right: boolean; pay: number; orderDone: boolean; bonusTime: number }
 export const CLOCK = { start: 60, max: 90, penalty: 5 };

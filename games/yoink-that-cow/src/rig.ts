@@ -7,7 +7,7 @@ import type { Kind } from './rules/orders.ts';
 type Bone = { o: THREE.Object3D; at: THREE.Vector3 };
 export const KINDS: readonly Kind[] = ['chicken', 'pig', 'cow', 'giraffe', 'skunk', 'goat', 'bull'];
 /** Size of the eyes compared with the giraffe's: how far brows and eyes jump. */
-const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 0.43, skunk: 0.59, goat: 0.73, bull: 0.98, alien: 0.84 };
+const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 0.43, skunk: 0.59, goat: 0.73, bull: 0.98, alien: 0.84, reindeer: 0.52, polar: 0.54 };
 export interface RigSource { kind: Kind; scene: THREE.Object3D; material: THREE.MeshLambertMaterial }
 
 export async function loadModel(name: string): Promise<{ scene: THREE.Object3D; material: THREE.MeshLambertMaterial }> {

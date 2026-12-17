@@ -20,7 +20,7 @@ export function portraits(renderer: THREE.WebGLRenderer, src: RigSource[]): Reco
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 50), sun = new THREE.DirectionalLight(0xfff0d0, 2.2), n = 132, pic = document.createElement('canvas'), face = {} as Record<Kind, string>; sun.position.set(-3, 6, 7); s.add(sun, new THREE.HemisphereLight(0xffffff, 0xd8c8a0, 2.1)); s.background = new THREE.Color(PAPER); pic.width = pic.height = n; renderer.setPixelRatio(1); renderer.setSize(n, n, false);
   for (const q of src) {
     const a = new Animal(q.kind, q, s, () => {}); a.place(0, 0, 0.5); for (let i = 0; i < 40; i++) a.update(0.016, 1); a.rig.root.updateMatrixWorld(true);
-    const h = a.rig.bone('head').getWorldPosition(new THREE.Vector3()), d = { chicken: 2.4, skunk: 3.1, pig: 4, goat: 4.3, cow: 4.8, giraffe: 5.2, bull: 6, alien: 4.8 }[q.kind]; h.y += d * 0.03; c.position.set(h.x + d * 0.1, h.y + d * 0.06, h.z + d); c.lookAt(h); renderer.render(s, c); pic.getContext('2d')!.drawImage(renderer.domElement, 0, 0); face[q.kind] = pic.toDataURL('image/webp', 0.9); a.remove();
+    const h = a.rig.bone('head').getWorldPosition(new THREE.Vector3()), d = { chicken: 2.4, skunk: 3.1, pig: 4, goat: 4.3, cow: 4.8, giraffe: 5.2, bull: 6, alien: 4.8, reindeer: 5.4, polar: 6 }[q.kind]; h.y += d * 0.03; c.position.set(h.x + d * 0.1, h.y + d * 0.06, h.z + d); c.lookAt(h); renderer.render(s, c); pic.getContext('2d')!.drawImage(renderer.domElement, 0, 0); face[q.kind] = pic.toDataURL('image/webp', 0.9); a.remove();
   }
   return face;
 }

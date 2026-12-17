@@ -66,6 +66,10 @@ Object.assign(R, {
   bullPanic: [1.2, voice((_t, k) => 110 + 70 * Math.sin(Math.PI * k), [380, 800, 2200], [600, 1000, 2400], 1.2, 0.4), 0.85],
   alien: [1.1, mix(voice((t, k) => 155 + 55 * Math.sin(Math.PI * k) + 28 * Math.sin(TAU * 7.5 * t), [340, 820, 2400], [660, 1250, 2700], 1.1, 0.06), tone((t) => 680 + 130 * Math.sin(TAU * 6.5 * t) + 120 * Math.sin(Math.PI * t), (t) => Math.sin(Math.PI * Math.min(1, t / 1.1)) * 0.42)), 0.72],
   alienPanic: [1.3, mix(voice((t, k) => 260 + 220 * Math.sin(Math.PI * k) + 45 * Math.sin(TAU * 11 * t), [440, 1050, 2500], [900, 1500, 2900], 1.3, 0.06), tone((t) => 920 + 280 * Math.sin(TAU * 9 * t), (t) => Math.sin(Math.PI * Math.min(1, t / 1.3)) * 0.5)), 0.75],
+  reindeer: [0.6, voice((t) => 135 + 30 * Math.sin(TAU * 14 * t), [350, 800, 2300], [520, 900, 2400], 0.6, 0.4), 0.6],
+  reindeerPanic: [1.3, voice((t, k) => 240 + 220 * Math.sin(Math.PI * k) + 30 * Math.sin(TAU * 9 * t), [600, 1100, 2500], [820, 1300, 2700], 1.3, 0.2), 0.7],
+  polar: [1.0, voice((t) => 80 + 12 * Math.sin(TAU * 5 * t), [300, 650, 2200], [420, 800, 2300], 1.0, 0.6), 0.85],
+  polarPanic: [1.3, voice((t, k) => 130 + 110 * Math.sin(Math.PI * k) + 15 * Math.sin(TAU * 7 * t), [420, 850, 2300], [640, 1050, 2500], 1.3, 0.4), 0.85],
   theremin: [0.34, tone((t) => 392 * (1 + 0.032 * Math.sin(TAU * 6.5 * t)), (t) => Math.min(1, t / 0.04) * Math.min(1, Math.max(0, (0.34 - t) / 0.08))), 0.34],
   wrong: [0.5, (d: Float32Array) => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const t = i / SR; a += (t < 0.2 ? 156 : 110) / SR; b += (t < 0.2 ? 165 : 117) / SR; d[i] = ((a % 1) + (b % 1) - 1) * (t < 0.17 || (t > 0.2 && t < 0.46) ? 1 : 0); } }, 0.4],
   ding: [0.5, tone(() => 784, ex(0.13)), 0.4],
@@ -112,6 +116,8 @@ Object.assign(R, {
 const SCREAM: Record<string, [number, number, number[], number[], number]> = {
   cow: [170, 400, [420, 950, 2300], [760, 1200, 2600], 1.3], chicken: [560, 930, [800, 1500, 3000], [1000, 1950, 3300], 1.0], giraffe: [300, 640, [730, 1150, 2500], [880, 1400, 2800], 1.4],
   pig: [480, 1020, [900, 1900, 3100], [1100, 2300, 3300], 1.1], skunk: [380, 640, [600, 1300, 2700], [800, 1600, 2800], 0.9], goat: [360, 680, [780, 1600, 2700], [950, 1800, 2900], 1.2], bull: [95, 210, [380, 800, 2200], [600, 1000, 2400], 1.2], alien: [280, 780, [520, 1200, 2600], [920, 1650, 3000], 1.3],
+  reindeer: [200, 480, [600, 1100, 2500], [820, 1300, 2700], 1.3],
+  polar: [110, 260, [400, 820, 2200], [620, 1050, 2400], 1.3],
 };
 for (const [k, [lo, hi, a, b, sec]] of Object.entries(SCREAM)) {
   const peak = R[k + 'Panic'][2];
