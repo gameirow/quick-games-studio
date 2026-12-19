@@ -36,9 +36,9 @@ export const PICKUP = {
   /** Where they hang: how far from the lookout, and how high (coins above the grass, power-ups on it). */ zone: [36, 74] as const, coinUp: [2.4, 5] as const, coinGap: 2.6,
   /** Hit sizes in metres, before the touch-screen kindness. */ coinR: 1.05, powerR: 1.35,
 };
-/** Hops that make timing matter, from this order on: height in metres, seconds between hops, and the squash before each one. Cows, giraffes, skunks and bulls stay on the ground. */
+/** Hops that make timing matter, from this order on: height in metres, seconds between hops, and the squash before each one. Cows, giraffes, skunks and bulls stay on the ground; seals belly-bounce on the ice. */
 export const JUMP: Partial<Record<Kind, { from: number; height: number; every: readonly [number, number] }>> = {
-  chicken: { from: 3, height: 1.5, every: [2.2, 4.5] }, pig: { from: 4, height: 1.1, every: [2.8, 5.5] }, goat: { from: 4, height: 1.6, every: [2.5, 5] }, penguin: { from: 3, height: 1.0, every: [2.5, 5] },
+  chicken: { from: 3, height: 1.5, every: [2.2, 4.5] }, pig: { from: 4, height: 1.1, every: [2.8, 5.5] }, goat: { from: 4, height: 1.6, every: [2.5, 5] }, penguin: { from: 3, height: 1.0, every: [2.5, 5] }, seal: { from: 2, height: 1.3, every: [2.2, 4.4] },
   babydino: { from: 3, height: 1.2, every: [2.4, 4.8] }, toad: { from: 1, height: 1.6, every: [1.8, 3.6] }, bat: { from: 1, height: 2.6, every: [1.2, 2.4] }, monkey: { from: 2, height: 1.8, every: [2, 4] }, pigeon: { from: 1, height: 2.2, every: [1.5, 3] },
 };
 export const SQUASH = 0.32;

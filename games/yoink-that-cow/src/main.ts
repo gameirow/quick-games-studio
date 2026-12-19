@@ -13,7 +13,7 @@ import { Quality } from './quality.ts';
 import { KINDS, alienRig, loadRig, type Kind } from './rig.ts';
 import { isOpen, kinds, playable, type PlaceId } from './rules/places.ts';
 import { Game } from './round.ts';
-import { heard, music, mute, setSfx, unlock } from './sound.ts';
+import { ambience, heard, music, mute, setSfx, unlock } from './sound.ts';
 import { QUALITY, VIEW } from './tuning.ts';
 import { viewer } from './viewer.ts';
 import { Workshop } from './workshop.ts';
@@ -75,7 +75,7 @@ async function start(): Promise<void> {
   /** The portal hears when play starts and stops: the results card is a pause, Play again starts again. */
   const signal = () => { const s = game.rules.state; if (s === was) return; if (s === 'over') portalSdk.gameplayStop(); else if (was === 'over') portalSdk.gameplayStart(); was = s; };
   // a hidden tab draws no frames, and one frame never counts for more than 0.05 s: coming back costs the player nothing
-  renderer.setAnimationLoop((now) => { const real = (now - last) / 1000; last = now; if (manual || paused || userPaused) { music(false, game.rules.clock); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); music(game.save.music && game.rules.state === 'run', game.rules.clock); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
+  renderer.setAnimationLoop((now) => { const real = (now - last) / 1000; last = now; if (manual || paused || userPaused) { music(false, game.rules.clock); ambience(!manual && !paused && game.save.music); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); const run = game.rules.state === 'run'; music(game.save.music && run, game.rules.clock); ambience(game.save.music && !run); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
   // the gun is loaded from the first frame, so play starts now: CrazyGames counts load time up to here
   requestAnimationFrame(() => { portalSdk.loadingFinished(); portalSdk.gameplayStart(); });
   if (import.meta.env.DEV) Object.assign(window, { __t: {

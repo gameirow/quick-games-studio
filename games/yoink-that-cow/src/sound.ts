@@ -376,6 +376,23 @@ export const names = () => [...Object.keys(R), ...Object.values(GUN_R).flatMap((
 /** Banjo-ish barnyard loop that speeds up and climbs in key as the clock runs down; lower & softer with crickets at night, theremin lead on the moon. */
 let next = 0, step = 0, musicPlace: PlaceId = 'farm'; const ROOTS = [0, 0, 5, 7], LICK = [0, 7, 12, 4, 7, 12, 16, 7, 0, 7, 12, 4, 14, 12, 7, 4];
 export function setPlace(id: PlaceId): void { musicPlace = id; }
+/** Soft, slow tune between rounds (before the first shot, results card, workshop, pause): the place's own instrument, no drums. */
+let calmNext = 0, calmStep = 0; const CALM_ROOTS = [0, -3, 5, 7], CALM = [0, 4, 7, 12, 7, 4, 9, 7];
+export function ambience(on: boolean) {
+  if (!ctx || ctx.state !== 'running') return; if (!on) { calmNext = 0; return; } if (calmNext < ctx.currentTime) calmNext = ctx.currentTime + 0.05;
+  const p = musicPlace, night = p === 'night' || p === 'swamp';
+  const lead = p === 'moon' ? 'theremin' : p === 'bay' ? 'iceBell' : p === 'savanna' || p === 'dino' ? 'marimba' : p === 'swamp' ? 'organ' : 'pluck';
+  const shift = night ? -12 : 0, vol = night ? 0.22 : 0.3, eighth = 60 / 76 / 2;
+  while (calmNext < ctx.currentTime + 0.15) {
+    const i = calmStep % 8, bar = Math.floor(calmStep / 8), root = CALM_ROOTS[bar % 4];
+    if (i % 2 === 0 || (bar % 2 === 1 && i === 7)) note(lead, calmNext, root + CALM[i] + shift, (i === 0 ? 1 : 0.7) * vol, true);
+    if (i === 0) note('bass', calmNext, root - 5, 0.55 * vol, true);
+    if (i === 4 && bar % 2 === 0) note('chime', calmNext, root + 12, 0.12, true);
+    if (night && calmStep % 32 === 6) note('cricket', calmNext, 0, 0.4, true);
+    if (p === 'bay' && calmStep % 48 === 10) note('wind', calmNext, 0, 0.5, true);
+    calmNext += eighth; calmStep++;
+  }
+}
 export function music(on: boolean, timeLeft: number) {
   if (!ctx || ctx.state !== 'running') return; if (!on) { next = 0; return; } if (next < ctx.currentTime) { next = ctx.currentTime + 0.03; }
   const rush = Math.max(0, Math.min(1, (30 - timeLeft) / 30)), last = timeLeft < 10, p = musicPlace;
