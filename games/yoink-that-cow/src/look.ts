@@ -25,8 +25,8 @@ export const LOOK: Partial<Record<PlaceId, Look>> = {
     hemi: { sky: 0x4c68a8, ground: 0x1a302c, power: 0.52 }, sun: { color: 0x82a6e6, power: 0.46 }, ground: [0.16, 0.24, 0.34], grass: [0.18, 0.26, 0.34], props: [0.58, 0.68, 0.9], clouds: false, fireflies: true, barnLights: true,
   },
   bay: {
-    backdrop: 'bg-ice', tint: [0.98, 1.02, 1.06], sky: { low: [0.7, 0.87, 0.96], high: [0.22, 0.48, 0.82], night: false }, fog: { color: 0xbcd8ea, near: 96, far: 330 },
-    hemi: { sky: 0xdff2ff, ground: 0x467690, power: 1.65 }, sun: { color: 0xf4f9ff, power: 2.95 }, ground: [0.46, 0.72, 0.84], grass: [1, 1, 1], props: [0.82, 0.93, 1.04], clouds: true, fireflies: false, ice: true,
+    backdrop: 'bg-ice', tint: [0.98, 1.02, 1.06], sky: { low: [0.7, 0.87, 0.96], high: [0.22, 0.48, 0.82], night: false }, fog: { color: 0xc3dce9, near: 105, far: 178 },
+    hemi: { sky: 0xdff2ff, ground: 0x467690, power: 1.65 }, sun: { color: 0xf4f9ff, power: 2.95 }, ground: [0.96, 0.92, 0.88], grass: [1, 1, 1], props: [0.82, 0.93, 1.04], clouds: true, fireflies: false, ice: true,
   },
   moon: {
     backdrop: 'bg-moon', tint: [1, 1, 1.03], sky: { low: [0.035, 0.04, 0.08], high: [0, 0, 0.012], night: true }, fog: { color: 0xb4bccb, near: 105, far: 340 },

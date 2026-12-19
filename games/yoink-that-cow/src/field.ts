@@ -2,17 +2,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addBackdrop } from './backdrop.ts';
 import { growGrass } from './grass.ts';
-import { buildGround, dirt, groundY } from './ground.ts';
+import { buildGround, groundY, lakeIce, penFloor } from './ground.ts';
+import { IGLOOS, iglooGeometry, insideIgloo } from './igloo.ts';
 import { LOOK, type Look } from './look.ts';
 import { FIELD } from './tuning.ts';
 
 export const EYE = new THREE.Vector3(...FIELD.eye), PEN = FIELD.pen;
 const ART = './art/';
-/** True if a tree stands at this point: plungers stop there. */
-export function blocked(p: THREE.Vector3): boolean {
-  return FIELD.cover.some(([x, z, s]) => { const r = Math.hypot(p.x - x, p.z - z), y = p.y - groundY(x, z); return y < 3.2 * s ? r < 0.6 * s : Math.hypot(r, y - 5 * s) < 2.6 * s; });
+/** Cover stops plungers and keeps pickups clear of obstacles. */
+function blocked(p: THREE.Vector3, ice: boolean): boolean {
+  return (ice ? IGLOOS : FIELD.cover).some(([x, z, s], i) => {
+    const y = (p.y - groundY(x, z)) / s, dx = (p.x - x) / s, dz = (p.z - z) / s;
+    if (ice) return insideIgloo(dx, y, dz, i);
+    const r = Math.hypot(dx, dz);
+    return y < 3.2 ? r < 0.6 : Math.hypot(r, y - 5) < 2.6;
+  });
 }
-export interface Field { sun: THREE.DirectionalLight; /** 0 = sunny, 1 = the last seconds. */ setPanic(k: number): void; /** Haunted Swamp: 0 = clear dusk, 1 = thick rolling mist. */ setFogWave(k: number): void; update(time: number): void; thin(k: number): void; /** Swap the painting for its half-size copy. */ low(): void; /** Dress the field as another place. False if its painting would not load: nothing changes. */ setLook(look: Look): Promise<boolean>; /** What it is dressed as now. */ readonly look: Look }
+export interface Field { blocked(p: THREE.Vector3): boolean; sun: THREE.DirectionalLight; /** 0 = sunny, 1 = the last seconds. */ setPanic(k: number): void; /** Haunted Swamp: 0 = clear dusk, 1 = thick rolling mist. */ setFogWave(k: number): void; update(time: number): void; thin(k: number): void; /** Swap the painting for its half-size copy. */ low(): void; /** Dress the field as another place. False if its painting would not load: nothing changes. */ setLook(look: Look): Promise<boolean>; /** What it is dressed as now. */ readonly look: Look }
 
 const loader = new GLTFLoader();
 async function model(name: string): Promise<THREE.BufferGeometry | null> {
@@ -40,7 +46,9 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 190 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(hemi, sun, sun.target);
 
   const ground = buildGround(); scene.add(ground); const grass = growGrass(scene), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const { pen } = FIELD, yard = new THREE.Mesh(new THREE.PlaneGeometry(pen.hw * 2 + 0.7, pen.hd * 2 + 0.7).rotateX(-Math.PI / 2).translate(pen.x, 0.05, pen.z), new THREE.MeshLambertMaterial({ map: dirt(pen.hw / pen.hd), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); yard.receiveShadow = true; scene.add(yard);
+  const { pen } = FIELD, dirt = penFloor(pen.hw / pen.hd);
+  let snowFloor: THREE.Texture | undefined;
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(pen.hw * 2 + 0.7, pen.hd * 2 + 0.7).rotateX(-Math.PI / 2).translate(pen.x, 0.05, pen.z), new THREE.MeshLambertMaterial({ map: dirt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); yard.receiveShadow = true; scene.add(yard);
   let [[barnG, treeG, farG, fenceG, lookG, hayG], back] = await Promise.all([Promise.all(['barn', 'tree', 'tree-far', 'fence', 'lookout', 'hay'].map(model)), addBackdrop(scene, `${ART}${look.backdrop}.webp`)]);
   // a place whose painting won't load opens as the sunny farm instead of a black sky
   if (!back && look !== LOOK.farm) { look = LOOK.farm!; back = await addBackdrop(scene, `${ART}${look.backdrop}.webp`); }
@@ -56,7 +64,9 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), winM); pane.position.set(wx, wy, 6.23); barnLights.add(pane);
   }
   scene.add(barnLights);
-  place(treeG, FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 }))); const hay = place(hayG, FIELD.hay.map(([x, z], i) => ({ x, y: groundY(x, z) - 0.06, z, yaw: i * 1.3 + 0.4, s: 0.95 })));
+  const trees = place(treeG, FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 })));
+  let igloos: THREE.InstancedMesh | null = null;
+  const hay = place(hayG, FIELD.hay.map(([x, z], i) => ({ x, y: groundY(x, z) - 0.06, z, yaw: i * 1.3 + 0.4, s: 0.95 })));
   // a ring of smaller trees along the rim ties the 3D field to the painting behind it
   const far = place(farG, [-66, -58, -44, -37, -27, -15, -4, 3, 13, 30, 37, 45, 55, 63].map((d, i) => { const a = THREE.MathUtils.degToRad(d), r = 128 + ((i * 37) % 17), x = Math.sin(a) * r, z = -Math.cos(a) * r; return { x, y: groundY(x, z) - 0.1, z, yaw: i, s: 0.95 + ((i * 7) % 5) * 0.12 }; }), false);
   const rails: { x: number; y: number; z: number; yaw: number; tilt: number; sx: number }[] = [], run = (x0: number, z0: number, x1: number, z1: number, n: number) => {
@@ -71,22 +81,24 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.035, 6, 48).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xc9ced8 }), domeAt.length);
   domeAt.forEach(([x, z, r], i) => rims.setMatrixAt(i, M.compose(P.set(x, groundY(x, z) - 0.1, z), Q.identity(), S.set(r, r, r)))); rims.frustumCulled = false; scene.add(rims);
   const groundM = ground.material as THREE.MeshLambertMaterial;
+  const fieldMap = groundM.map;
+  let iceMap: THREE.Texture | undefined;
   // the moon: craters, as soft painted discs lying on the ground
   const cc = document.createElement('canvas'); cc.width = cc.height = 128; const cg = cc.getContext('2d')!, rg = (r0: number, r1: number, stops: [number, string][]) => { const q = cg.createRadialGradient(64, 64, r0, 64, 64, r1); for (const [k, c] of stops) q.addColorStop(k, c); cg.fillStyle = q; cg.fillRect(0, 0, 128, 128); };
   rg(0, 64, [[0, 'rgba(80,84,98,.38)'], [0.55, 'rgba(96,100,114,.32)'], [0.72, 'rgba(255,255,255,.75)'], [0.86, 'rgba(255,255,255,.25)'], [1, 'rgba(255,255,255,0)']]);
   const craterAt: [number, number, number][] = []; for (let i = 0; i < 26; i++) { const a = (i * 2.4) % 6.28 - 3.14, r = 24 + ((i * 47) % 96), x = Math.sin(a * 0.42) * r, z = -Math.cos(a * 0.42) * r; if (Math.hypot(x - pen.x, z - pen.z) > 12 && !FIELD.cover.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 7)) craterAt.push([x, z, 2.2 + ((i * 13) % 7) * 0.9]); }
   const craters = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cc), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), craterAt.length);
   (craters.material as THREE.MeshLambertMaterial).map!.colorSpace = THREE.SRGBColorSpace; craterAt.forEach(([x, z, r], i) => craters.setMatrixAt(i, M.compose(P.set(x, groundY(x, z) + 0.06, z), Q.identity(), S.set(r * 1.3, 1, r)))); craters.receiveShadow = true; craters.frustumCulled = false; scene.add(craters);
-  // Frozen Bay: glossy translucent glacier-ice sheets with frost cracks lying on the frozen lake
+  // Haunted Swamp puddles
   const ic = document.createElement('canvas'); ic.width = ic.height = 128; const ig = ic.getContext('2d')!;
   const igrd = ig.createRadialGradient(64, 64, 6, 64, 64, 62);
   igrd.addColorStop(0, 'rgba(215,248,255,.55)'); igrd.addColorStop(0.55, 'rgba(130,218,242,.38)'); igrd.addColorStop(0.82, 'rgba(225,250,255,.52)'); igrd.addColorStop(1, 'rgba(200,240,255,0)');
   ig.fillStyle = igrd; ig.fillRect(0, 0, 128, 128);
   ig.strokeStyle = 'rgba(245,253,255,.52)'; ig.lineWidth = 1.6; ig.beginPath(); ig.moveTo(34, 48); ig.lineTo(66, 62); ig.lineTo(94, 52); ig.moveTo(66, 62); ig.lineTo(74, 92); ig.stroke();
-  const iceAt: [number, number, number, number][] = [];
-  for (let i = 0; i < 24; i++) { const a = (i * 2.2) % 6.28 - 3.14, r = 20 + ((i * 43) % 95), x = Math.sin(a * 0.45) * r, z = -Math.cos(a * 0.45) * r; if (Math.hypot(x - pen.x, z - pen.z) > 10) iceAt.push([x, z, 3.2 + ((i * 11) % 6) * 1.2, i * 0.9]); }
-  const iceSheets = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ map: new THREE.CanvasTexture(ic), specular: 0xffffff, shininess: 110, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), iceAt.length);
-  (iceSheets.material as THREE.MeshPhongMaterial).map!.colorSpace = THREE.SRGBColorSpace; iceAt.forEach(([x, z, r, yaw], i) => iceSheets.setMatrixAt(i, M.compose(P.set(x, groundY(x, z) + 0.06, z), Q.setFromEuler(E.set(0, yaw, 0)), S.set(r * 1.4, 1, r)))); iceSheets.receiveShadow = true; iceSheets.frustumCulled = false; scene.add(iceSheets);
+  const puddleAt: [number, number, number, number][] = [];
+  for (let i = 0; i < 24; i++) { const a = (i * 2.2) % 6.28 - 3.14, r = 20 + ((i * 43) % 95), x = Math.sin(a * 0.45) * r, z = -Math.cos(a * 0.45) * r; if (Math.hypot(x - pen.x, z - pen.z) > 10) puddleAt.push([x, z, 3.2 + ((i * 11) % 6) * 1.2, i * 0.9]); }
+  const puddles = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ map: new THREE.CanvasTexture(ic), color: 0x3b485a, specular: 0xffffff, shininess: 110, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), puddleAt.length);
+  (puddles.material as THREE.MeshPhongMaterial).map!.colorSpace = THREE.SRGBColorSpace; puddleAt.forEach(([x, z, r, yaw], i) => puddles.setMatrixAt(i, M.compose(P.set(x, groundY(x, z) + 0.06, z), Q.setFromEuler(E.set(0, yaw, 0)), S.set(r * 1.4, 1, r)))); puddles.receiveShadow = true; puddles.frustumCulled = false; scene.add(puddles);
   // Frozen Bay: gentle falling snow (one points object, cycling cleanly above the field)
   const snowN = 180, sp: number[] = [], ss: number[] = [];
   for (let i = 0; i < snowN; i++) { sp.push(((i * 73) % 120) - 60, ((i * 19) % 36), -6 - ((i * 59) % 108)); ss.push((i * 0.618) % 1); }
@@ -125,16 +137,26 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
     now = l; fogK = 0; lo.value.set(...l.sky.low); hi.value.set(...l.sky.high); night.value = l.sky.night ? 1 : 0; day.setHex(l.fog.color); applyFog();
     hemiDay.setHex(l.hemi.sky); hemi.groundColor.setHex(l.hemi.ground); hemi.intensity = l.hemi.power; sun.color.setHex(l.sun.color); sun.intensity = l.sun.power; tint.setRGB(...l.tint);
     groundM.color.setRGB(...l.ground); grass.mat.color.setRGB(...l.grass); mat.color.setRGB(...l.props);
-    if (l.ice) yard.material.color.setRGB(0.74, 0.88, 0.98); else if (l.city) yard.material.color.setRGB(0.84, 0.82, 0.78); else yard.material.color.setRGB(...l.props);
+    yard.material.map = l.ice ? (snowFloor ??= penFloor(pen.hw / pen.hd, true)) : dirt;
+    if (l.ice) yard.material.color.setRGB(0.94, 0.9, 0.82); else if (l.city) yard.material.color.setRGB(0.84, 0.82, 0.78); else yard.material.color.setRGB(...l.props);
     clouds.visible = l.clouds; flies.visible = l.fireflies; barnLights.visible = !!l.barnLights; embers.visible = !!l.embers;
     const moon = !!l.moon, ice = !!l.ice, city = !!l.city, swamp = !!l.swamp, bare = moon || ice || city || swamp;
     earth.value = moon ? 1 : 0; domes.visible = rims.visible = craters.visible = moon;
-    iceSheets.visible = ice || swamp; (iceSheets.material as THREE.MeshPhongMaterial).color.setHex(swamp ? 0x3b485a : 0xffffff);
-    snow.visible = ice; if (far) far.visible = !moon && !city; if (barn) barn.visible = !city; if (hay) hay.visible = !city;
+    // The lake follows every triangle of the rolling field, so no flat decals can sink into it.
+    groundM.map = ice ? (iceMap ??= lakeIce()) : fieldMap;
+    puddles.visible = swamp;
+    if (ice && !igloos) {
+      igloos = place(iglooGeometry(), IGLOOS.map(([x, z, s, yaw]) => ({ x, y: groundY(x, z), z, s, yaw })));
+    }
+    if (igloos) igloos.visible = ice;
+    if (trees) trees.visible = !ice;
+    snow.visible = ice; if (far) far.visible = !moon && !city && !ice;
+    if (barn) barn.visible = !city && !ice;
+    if (hay) hay.visible = !city && !ice; // the rear bales intersect the igloos
     grass.mat.visible = !bare; if (groundM.vertexColors === bare) { groundM.vertexColors = !bare; groundM.needsUpdate = true; } setPanic(panic);
   };
   dress(look);
   const low = () => { void swap(`${ART}${now.backdrop}-low.webp`); };
-  return { sun, low, thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; }, setPanic, setFogWave,
+  return { sun, low, blocked: (p) => blocked(p, !!now.ice), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; }, setPanic, setFogWave,
     async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(`${ART}${l.backdrop}.webp`))) return false; dress(l); return true; } };
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EYE, PEN } from './field.ts';
 import { FIELD, HELM, JUMP, SQUASH } from './tuning.ts';
 import { groundY } from './ground.ts';
+import { clearIgloos } from './igloo.ts';
 import { Rig, type Kind, type RigSource } from './rig.ts';
 import { G, ICE, RULE, drift, type Rule } from './rules/places.ts';
 
@@ -101,6 +102,7 @@ export class Animal {
   /** Somewhere in its own part of the field; fromSide: it walks in from the edge. */
   placeInField(fromSide = false): void {
     const z = -rnd(...this.spec.zone), half = Math.min(34, -z * 0.42), x = rnd(-half, half); this.place(x, z, rnd(0, TAU)); this.wait = rnd(0, 3); if (this.mud) this.mud.visible = false;
+    if (Animal.rule.slip && clearIgloos(this.pos)) this.goal.copy(this.pos);
     if (fromSide) { this.pos.x = (Math.random() < 0.5 ? -1 : 1) * (half + rnd(22, 34)); this.wait = 0; }
   }
   remove(): void { Animal.made.splice(Animal.made.indexOf(this), 1); this.scene.remove(this.rig.root); if (this.mud) this.scene.remove(this.mud); }
@@ -196,6 +198,7 @@ export class Animal {
           const [a, b] = s.zone, lim = Math.abs(this.pos.x) > WIDE + 4 ? Math.abs(this.pos.x) : WIDE;
           if (this.pos.x < -lim) { this.pos.x = -lim; this.vx = Math.abs(this.vx) * 0.5; } else if (this.pos.x > lim) { this.pos.x = lim; this.vx = -Math.abs(this.vx) * 0.5; }
           if (this.pos.z > -a) { this.pos.z = -a; this.vz = -Math.abs(this.vz) * 0.5; } else if (this.pos.z < -b) { this.pos.z = -b; this.vz = Math.abs(this.vz) * 0.5; }
+          if (clearIgloos(this.pos)) { this.goal.copy(this.pos); this.wait = 0; this.vx *= -0.4; this.vz *= -0.4; }
         } else {
           const lx = PEN.x - PEN.hw + 1.4, rx = PEN.x + PEN.hw - 1.4, fz = PEN.z - PEN.hd + 1.2, bz = PEN.z + PEN.hd - 1.2;
           if (this.pos.x < lx) { this.pos.x = lx; this.vx = Math.abs(this.vx) * 0.5; } else if (this.pos.x > rx) { this.pos.x = rx; this.vx = -Math.abs(this.vx) * 0.5; }

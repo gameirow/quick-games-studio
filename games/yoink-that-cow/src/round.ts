@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Aim, Look } from './aim.ts';
 import { Animal } from './animal.ts';
-import { EYE, blocked, type Field } from './field.ts';
+import { EYE, type Field } from './field.ts';
 import { groundY } from './ground.ts';
 import type { Gun } from './gun.ts';
 import type { Hud } from './hud.ts';
@@ -36,7 +36,7 @@ export class Game {
   private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private snow = 0; private poop = 0; private boo = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
   private dir = new THREE.Vector3(); private from = new THREE.Vector3(); private flown = 0; private missed = false; private p: Parts; private torch: NightTorch;
   constructor(p: Parts) {
-    this.p = p; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat) return; e.preventDefault(); if (this.p.hud.counting) this.p.hud.skip(); else this.again(); }); this.restart(); // Space: finish the sums first, then play again
+    this.p = p; p.picks.blocked = p.land.blocked; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat) return; e.preventDefault(); if (this.p.hud.counting) this.p.hud.skip(); else this.again(); }); this.restart(); // Space: finish the sums first, then play again
   }
   /** The results card's Workshop button. */ onShop: () => void = () => {};
   /** A round was banked; caught is what the save held before it. */ onFinish: (caughtBefore: number) => void = () => {};
@@ -145,7 +145,7 @@ export class Game {
       const along = A.copy(s.c).sub(EYE).dot(dir), q = clamp(along, a0, this.flown); if (Math.abs(q - along) > s.r || along >= near) continue;
       if (B.copy(dir).multiplyScalar(q).add(EYE).distanceTo(s.c) < s.r + soft + along * more) { best = a; part = s.part; near = along; }
     }
-    const at = A.copy(dir).multiplyScalar(this.flown).add(EYE), stop = this.flown > GUN.reach || at.y < groundY(at.x, at.z) || blocked(at) || blocked(B.copy(dir).multiplyScalar((a0 + this.flown) / 2).add(EYE));
+    const at = A.copy(dir).multiplyScalar(this.flown).add(EYE), stop = this.flown > GUN.reach || at.y < groundY(at.x, at.z) || this.p.land.blocked(at) || this.p.land.blocked(B.copy(dir).multiplyScalar((a0 + this.flown) / 2).add(EYE));
     gun.shot.position.copy(at).addScaledVector(this.from, Math.max(0, 1 - this.flown / 30)); gun.stickTo(B.copy(dir).negate()); gun.shot.scale.setScalar(0.7 + Math.min(1, this.flown / 60) * 1.3);
     let hit: Hit | null = null; for (const h of this.p.picks.hits(dir, a0, this.flown, soft, more, this.fx.coinReach)) { if (h.along >= near) break; if (h.s.kind === 'coin') this.grab(h); else { hit = h; break; } }
     if (hit) this.power(hit); else if (best) this.hook(best, part); else if (stop) { play('miss'); this.rules.missed(); this.p.hud.streak(0); puffs.burst(gun.shot.position, 6, 0xb5d872, 0.5, 3); for (const o of this.field) if (o.pos.distanceTo(gun.shot.position) < 10) o.bolt(); this.home(true); }
@@ -243,5 +243,5 @@ export class Game {
   // ---------------------------------------------------------------- for tests
   info() { const r = this.rules, h = this.hooked; return { state: r.state, clock: +r.clock.toFixed(1), level: r.level, right: r.right, wrong: r.wrong, done: r.done, money: r.animals + r.orders, coins: this.pickups.grabbed, gold: this.gold?.a.kind ?? null, shots: this.shots, mode: this.mode, t: this.t, hooked: h && { kind: h.kind, state: h.state, wanted: r.wants(h.kind) }, order: r.order.map((o) => `${o.kind} ${o.got}+${o.air}/${o.need}`), guests: this.guests.map((g) => `${g.a.kind} ${g.a.state}`), field: this.field.length, spare: this.spare.length }; }
   /** On-screen spot of every animal that can be hit. */
-  seen() { return this.field.filter((a) => a.state === 'graze').map((a) => { const c = a.spheres()[0].c, d = c.distanceTo(EYE), hidden = [0.5, 0.65, 0.8, 0.9, 0.97].some((u) => blocked(C.lerpVectors(EYE, c, u))); c.project(this.p.camera); return { a, kind: a.kind, d, hidden, wanted: this.rules.wants(a.kind), x: ((c.x + 1) / 2) * innerWidth, y: ((1 - c.y) / 2) * innerHeight }; }); }
+  seen() { return this.field.filter((a) => a.state === 'graze').map((a) => { const c = a.spheres()[0].c, d = c.distanceTo(EYE), hidden = [0.5, 0.65, 0.8, 0.9, 0.97].some((u) => this.p.land.blocked(C.lerpVectors(EYE, c, u))); c.project(this.p.camera); return { a, kind: a.kind, d, hidden, wanted: this.rules.wants(a.kind), x: ((c.x + 1) / 2) * innerWidth, y: ((1 - c.y) / 2) * innerHeight }; }); }
 }

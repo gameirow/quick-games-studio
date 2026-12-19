@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { EYE, blocked } from './field.ts';
+import { EYE, type Field } from './field.ts';
 import { groundY } from './ground.ts';
 import type { Spawn } from './rules/pickups.ts';
 import { PICKUP as P } from './tuning.ts';
@@ -14,6 +14,7 @@ export interface Hit { s: Spawn; along: number; at: THREE.Vector3 }
 
 /** Coins hanging in a line and one power-up at a time, in the field. Five coins are one draw call. */
 export class PickupsView {
+  blocked: Field['blocked'] = () => false;
   private coins: THREE.InstancedMesh; private power: Record<Power, THREE.Object3D>; private legs: THREE.Object3D[] = []; private spark: THREE.Object3D | null = null;
   private shown: Shown[] = []; private lineAt = new THREE.Vector3(); private lineWay = new THREE.Vector3(); private arch = 0; private glint: THREE.MeshLambertMaterial;
   static async load(scene: THREE.Scene): Promise<PickupsView> { try { return new PickupsView(scene, (await new GLTFLoader().loadAsync('./art/pickups.glb')).scene); } catch { return new PickupsView(scene, null); } }
@@ -25,11 +26,11 @@ export class PickupsView {
     this.power = { clock: get('clock'), bell: get('bell'), hay: get('haybomb') }; for (const o of Object.values(this.power)) { o.visible = false; scene.add(o); }
     for (const n of ['clockLegL', 'clockLegR']) { const l = this.power.clock.getObjectByName(n); if (l) this.legs.push(l); } this.spark = this.power.hay.getObjectByName('haySpark') ?? null;
   }
-  /** A spot in front of the player, clear of trees. */
+  /** A spot in front of the player, clear of obstacles. */
   private spot(out: THREE.Vector3, up: number): THREE.Vector3 {
     for (let i = 0; i < 12; i++) {
       const d = rnd(...P.zone), a = rnd(-0.55, 0.55); out.set(Math.sin(a) * d, 0, -Math.cos(a) * d); out.y = groundY(out.x, out.z) + up;
-      if (![0, 3, 6].some((k) => blocked(A.copy(out).addScaledVector(B.copy(out).sub(EYE).normalize(), -k)))) break;
+      if (![0, 3, 6].some((k) => this.blocked(A.copy(out).addScaledVector(B.copy(out).sub(EYE).normalize(), -k)))) break;
     }
     return out;
   }
@@ -53,7 +54,7 @@ export class PickupsView {
       if (q.s.kind === 'coin') { q.spin += dt * 2.4; this.coins.setMatrixAt(n++, M.compose(A.copy(q.at).setY(q.at.y + Math.sin(time * 2 + q.s.slot) * 0.15), Q.setFromAxisAngle(UP, q.spin), S.setScalar(size))); continue; }
       const o = this.power[q.s.kind as Power]; o.visible = true; let tilt = 0, yaw = Math.atan2(-q.at.x, -q.at.z);
       if (q.s.kind === 'clock') { // runs across the field on little legs, and turns at the edges
-        q.at.x += q.vx * dt; const a = Math.atan2(q.at.x, -q.at.z); if (Math.abs(a) > 0.6 || blocked(A.set(q.at.x + Math.sign(q.vx) * 1.5, q.at.y + 1, q.at.z))) q.vx = -Math.sign(a || q.vx) * Math.abs(q.vx);
+        q.at.x += q.vx * dt; const a = Math.atan2(q.at.x, -q.at.z); if (Math.abs(a) > 0.6 || this.blocked(A.set(q.at.x + Math.sign(q.vx) * 1.5, q.at.y + 1, q.at.z))) q.vx = -Math.sign(a || q.vx) * Math.abs(q.vx);
         q.at.y = groundY(q.at.x, q.at.z) + Math.abs(Math.sin(time * 14)) * 0.25; tilt = Math.sign(q.vx) * 0.18; yaw += Math.sign(q.vx) * 0.5; this.legs.forEach((l, i) => (l.rotation.x = Math.sin(time * 14 + i * Math.PI) * 0.9));
       } else if (q.s.kind === 'bell') tilt = Math.sin(time * 2.2) * 0.04;
       else { tilt = Math.sin(time * 37) * 0.02; if (this.spark) this.spark.scale.setScalar(1.4 + Math.random() * 1.2); }
