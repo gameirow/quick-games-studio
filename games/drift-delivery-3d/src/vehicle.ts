@@ -25,6 +25,22 @@ export interface CargoPieceVisual {
   tierIndex: number;
 }
 
+/** A copy of a real cargo piece tumbling off the truck (so what falls looks like what you carry). */
+interface FlyingCargoPiece {
+  obj: THREE.Object3D;
+  vx: number;
+  vy: number;
+  vz: number;
+  spinX: number;
+  spinY: number;
+  spinZ: number;
+  restY: number;
+  age: number;
+}
+
+/** Seconds a fallen piece stays on the road before it shrinks away. */
+const FLYING_CARGO_LIFE = 3.2;
+
 function attachInkOutline(
   mesh: THREE.Mesh,
   thickness: number,
@@ -104,6 +120,9 @@ export class DeliveryVehicleRig {
   public readonly wheels: THREE.Object3D[] = [];
   public readonly frontWheelPivots: THREE.Object3D[] = [];
   public readonly cargoPieces: CargoPieceVisual[] = [];
+  /** World-space group for cargo knocked off the truck; add it to the scene once. */
+  public readonly flyingCargo = new THREE.Group();
+  private readonly flyingPieces: FlyingCargoPiece[] = [];
 
   private readonly outlineMeshes: THREE.Mesh[] = [];
   private readonly flameLeft: THREE.Mesh;
@@ -246,6 +265,7 @@ export class DeliveryVehicleRig {
     this.buildGeneration++;
     const gen = this.buildGeneration;
     this.currentLowDetail = lowDetail;
+    this.clearFlyingCargo();
 
     for (let i = this.chassis.children.length - 1; i >= 0; i--) {
       const child = this.chassis.children[i];
@@ -1057,6 +1077,80 @@ export class DeliveryVehicleRig {
     }
   }
 
+  /**
+   * Throw copies of cargo pieces off the truck, in the look of the cargo being carried.
+   * Pass the stack indexes that just came loose; truckVx/Vz is the truck's world velocity.
+   */
+  public launchCargoPieces(indexes: number[], truckVx: number, truckVz: number): void {
+    this.root.updateMatrixWorld(true);
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scl = new THREE.Vector3();
+    for (const index of indexes) {
+      const piece = this.cargoPieces[index];
+      if (!piece) continue;
+      piece.mesh.matrixWorld.decompose(pos, quat, scl);
+      const copy = piece.mesh.clone(true);
+      copy.visible = true;
+      copy.traverse((o) => (o.visible = true));
+      copy.position.copy(pos);
+      copy.quaternion.copy(quat);
+      copy.scale.copy(scl);
+      this.flyingCargo.add(copy);
+      // Off to one side of the truck and up, keeping some of the truck's speed.
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const sideX = Math.cos(this.root.rotation.y) * side;
+      const sideZ = -Math.sin(this.root.rotation.y) * side;
+      const kick = 4 + Math.random() * 4;
+      this.flyingPieces.push({
+        obj: copy,
+        vx: truckVx * 0.55 + sideX * kick + (Math.random() - 0.5) * 2,
+        vy: 5.5 + Math.random() * 3.5,
+        vz: truckVz * 0.55 + sideZ * kick + (Math.random() - 0.5) * 2,
+        spinX: (Math.random() - 0.5) * 9,
+        spinY: (Math.random() - 0.5) * 6,
+        spinZ: (Math.random() - 0.5) * 9,
+        restY: 0.25,
+        age: 0,
+      });
+    }
+  }
+
+  private updateFlyingCargo(dt: number): void {
+    for (let i = this.flyingPieces.length - 1; i >= 0; i--) {
+      const f = this.flyingPieces[i];
+      f.age += dt;
+      f.vy -= 22 * dt;
+      f.obj.position.x += f.vx * dt;
+      f.obj.position.y += f.vy * dt;
+      f.obj.position.z += f.vz * dt;
+      if (f.obj.position.y <= f.restY && f.vy < 0) {
+        // Bounce, lose energy, slide to a stop.
+        f.obj.position.y = f.restY;
+        f.vy = Math.abs(f.vy) < 2.5 ? 0 : -f.vy * 0.35;
+        f.vx *= 0.55;
+        f.vz *= 0.55;
+        f.spinX *= 0.45;
+        f.spinY *= 0.6;
+        f.spinZ *= 0.45;
+      }
+      f.obj.rotation.x += f.spinX * dt;
+      f.obj.rotation.y += f.spinY * dt;
+      f.obj.rotation.z += f.spinZ * dt;
+      const fade = f.age - (FLYING_CARGO_LIFE - 0.5);
+      if (fade > 0) f.obj.scale.setScalar(Math.max(0.001, 1 - fade / 0.5));
+      if (f.age >= FLYING_CARGO_LIFE) {
+        this.flyingCargo.remove(f.obj);
+        this.flyingPieces.splice(i, 1);
+      }
+    }
+  }
+
+  private clearFlyingCargo(): void {
+    for (const f of this.flyingPieces) this.flyingCargo.remove(f.obj);
+    this.flyingPieces.length = 0;
+  }
+
   public setLowDetail(low: boolean): void {
     for (const m of this.outlineMeshes) m.visible = !low;
     this.shadowMesh.visible = low;
@@ -1086,6 +1180,7 @@ export class DeliveryVehicleRig {
     dt: number;
     elapsed: number;
   }): void {
+    this.updateFlyingCargo(params.dt);
     this.root.position.set(params.x, params.y, params.z);
     this.root.rotation.y = params.heading;
 

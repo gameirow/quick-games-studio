@@ -41,7 +41,7 @@ import {
   type SaveData,
 } from './save';
 import { TrackWorld, loadDistrictTextures, type DistrictTextures } from './track';
-import { TrafficSystem } from './traffic';
+import { preloadTrafficModels, TrafficSystem } from './traffic';
 import { DeliveryVehicleRig } from './vehicle';
 import { DriftPhysics, type InputState } from './physics';
 import { DriftVFX } from './vfx';
@@ -78,6 +78,15 @@ const leaderboard = new OnlineLeaderboard({
   scoreScale: 3200,
   endpointUrl: ONLINE_LEADERBOARD_ENABLED ? import.meta.env.VITE_LEADERBOARD_URL : undefined,
 });
+
+/** Stack indexes of the cargo pieces still drawn on the truck (for throwing them all off at once). */
+function shownCargoPieces(): number[] {
+  const shown: number[] = [];
+  vehicleRig.cargoPieces.forEach((p, i) => {
+    if (p.mesh.visible) shown.push(i);
+  });
+  return shown;
+}
 
 let adMuted = false;
 let portalSettingsMuted = false;
@@ -180,6 +189,7 @@ scene.add(traffic.group);
 
 const vehicleRig = new DeliveryVehicleRig(getVehicleDef(), getPaintDef(), getCargoDef(), save.upgrades, lowDetail);
 scene.add(vehicleRig.root);
+scene.add(vehicleRig.flyingCargo);
 
 const vfx = new DriftVFX(lowDetail);
 scene.add(vfx.group);
@@ -1310,6 +1320,8 @@ const physEvents = {
   onBoxDropped: (x: number, y: number, z: number, remaining: number, total: number) => {
     audio.playBoxDrop(getCargoDef().kind);
     juice.addShake(0.38);
+    // The piece that fell is the one just above the boxes still on the truck.
+    vehicleRig.launchCargoPieces([remaining], physics.vx, physics.vz);
     vfx.emitDroppedBox(x, y, z, physics.vx, physics.vz);
     const p = projectToScreen(x, y + 1.2, z);
     ui.spawnPopup(`📦 BOX LOST! ${remaining}/${total}`, p.x, p.y, '#ff7a64');
@@ -1318,12 +1330,14 @@ const physEvents = {
     audio.playCargoSpill(getCargoDef().kind);
     juice.triggerHitStop(0.06);
     juice.addShake(0.82);
+    vehicleRig.launchCargoPieces(shownCargoPieces(), physics.vx, physics.vz);
     vfx.emitCargoSpill(x, y, z, physics.vx, physics.vz);
     const p = projectToScreen(x, y + 1.8, z);
     ui.spawnPopup('💥 ALL CARGO LOST!', p.x, p.y, '#ff5e6c');
     spillSummaryTimer = 1.15;
   },
   onTruckExplode: (x: number, y: number, z: number) => {
+    vehicleRig.launchCargoPieces(shownCargoPieces(), physics.vx, physics.vz);
     audio.playExplosion();
     juice.triggerHitStop(0.08);
     juice.addShake(1.1);
@@ -1439,6 +1453,7 @@ if (import.meta.env.DEV) {
   /** Dev test-driving: live physics, track and the input the game reads each frame. */
   getPhysics: () => physics,
   getTrack: () => track,
+  getTraffic: () => traffic,
   input,
   testAudio: () => {
     audio.unlockAndStartMusic();
@@ -1852,6 +1867,8 @@ function animate(now: number): void {
   // Unlock lazy traffic GLB loading right AFTER the first playable frame renders!
   if (!firstFrameRendered) {
     firstFrameRendered = true;
+    // Download traffic cars while the player is still on the menu, so none pop in late.
+    window.setTimeout(preloadTrafficModels, 1200);
     if (!trafficModelsUnlocked && (mode === 'playing' || mode === 'tutorial')) {
       trafficModelsUnlocked = true;
       window.setTimeout(() => traffic.enableModelLoading(), 250);

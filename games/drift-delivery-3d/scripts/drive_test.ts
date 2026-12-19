@@ -5,6 +5,8 @@
  *
  *   node scripts/drive_test.mjs              assist on (the game's default)
  *   node scripts/drive_test.mjs --no-assist  the car's own steering only
+ *   node scripts/drive_test.mjs --cargo=cake every map with this cargo instead of its own
+ *   node scripts/drive_test.mjs --sloppy     a careless driver who swerves side to side
  */
 import * as THREE from 'three';
 import { CARGOS, ORDERS, VEHICLES, type OrderDef } from '../src/config';
@@ -113,13 +115,17 @@ const wrap = (a: number) => {
 };
 
 const assist = !process.argv.includes('--no-assist');
+const sloppy = process.argv.includes('--sloppy');
+const cargoArg = process.argv.find((a) => a.startsWith('--cargo='))?.slice(8) as keyof typeof CARGOS | undefined;
 const vehicle = VEHICLES[0];
 const upgrades = { engine: 0, tires: 0, straps: 0, armor: 0 };
 const rows = [];
 for (const order of ORDERS) {
   const track = buildTrack(order);
+  const cargo = CARGOS[cargoArg ?? order.cargoId];
   const p = new DriftPhysics();
-  p.reset(track, vehicle, CARGOS[order.cargoId], upgrades);
+  p.reset(track, vehicle, cargo, upgrades);
+  let lowestStability = 1;
   p.cornerAssistEnabled = assist;
   const input: InputState = { left: false, right: false, drift: false, nitro: false, brake: false };
   const dt = 1 / 60;
@@ -133,7 +139,18 @@ for (const order of ORDERS) {
   let frames = 0;
   let slowest = 99;
   let assistFrames = 0;
-  const events = {};
+  let boxesLost = 0;
+  const boxDropsAt: string[] = [];
+  const events = {
+    onBoxDropped: () => {
+      boxesLost++;
+      boxDropsAt.push(`${Math.round((travelled / track.totalLength) * 100)}%${p.cornerAssist > 0 ? '(assist)' : ''}`);
+    },
+    onCargoSpill: () => {
+      boxesLost++;
+      boxDropsAt.push('SPILL');
+    },
+  };
   while (!p.finished && travelled < track.totalLength + 50 && time < 240 && !p.truckExploded && !p.cargoSpilled) {
     // Autopilot ("pure pursuit"): aim at a point on the middle of the road ahead. Grip-steer through
     // gentle bends, drift when the bend needs more turn than grip gives, and balance the drift by
@@ -154,7 +171,13 @@ for (const order of ORDERS) {
       input.left = req > 0.15;
       input.right = req < -0.15;
     }
-    p.step(dt, input, track, noTraffic as never, vehicle, CARGOS[order.cargoId], upgrades, order, events);
+    if (sloppy && !input.drift && Math.floor(time / 0.35) % 2 === 0 && Math.abs(req) < 0.3) {
+      // Swerve: flick the wheel hard one way then the other every 0.35 s on gentle road.
+      const flick = Math.floor(time / 0.7) % 2 === 0;
+      input.left = flick;
+      input.right = !flick;
+    }
+    p.step(dt, input, track, noTraffic as never, vehicle, cargo, upgrades, order, events);
     if (process.env.TRACE && order.id === Number(process.env.TRACE) && frames % 6 === 0 && p.cornerAssist > 0 && time < 60) {
       console.log(time.toFixed(2), 'ang', ang.toFixed(2), 'lat', p.lateral.toFixed(1), 'L', +input.left, 'R', +input.right, 'D', +input.drift, 'drifting', p.isDrifting, p.driftDir, 'spd', p.speed.toFixed(1), "assist", p.cornerAssist.toFixed(2), "pct", (travelled / track.totalLength * 100).toFixed(1));
     }
@@ -170,6 +193,7 @@ for (const order of ORDERS) {
       lastHit = time;
     }
     if (p.cornerAssist > 0) assistFrames++;
+    if (!p.finished) lowestStability = Math.min(lowestStability, p.stability);
     if (time > 5) slowest = Math.min(slowest, p.speed);
   }
   rows.push({
@@ -179,9 +203,13 @@ for (const order of ORDERS) {
     'wall hits': hits.length,
     'hits at (% of lap)': hits.join(' '),
     'damage': Math.round(p.maxHp - p.hp),
+    cargo: cargo.id,
+    'boxes lost': boxesLost,
+    'lowest stack stability %': Math.round(lowestStability * 100),
+    'box drops at': boxDropsAt.join(' '),
     'assist % of time': Math.round((assistFrames / frames) * 100),
     'slowest m/s': +slowest.toFixed(1),
   });
 }
-console.log(`Corner assist: ${assist ? 'ON' : 'OFF'} · ${vehicle.name}, no upgrades, no traffic`);
+console.log(`Corner assist: ${assist ? 'ON' : 'OFF'}${sloppy ? ' · SLOPPY driver' : ''} · ${vehicle.name}, no upgrades, no traffic`);
 console.table(rows);

@@ -38,7 +38,20 @@ type SfxName =
   | 'chimes'
   | 'click'
   | 'box_drop'
-  | 'fail';
+  | 'fail'
+  | TurboSfxName;
+
+/** Real turbo / blow-off / nitro recordings (Pixabay, cut by scripts/build_turbo_sfx.py). */
+type TurboSfxName =
+  | 'turbo_pssh_1'
+  | 'turbo_pssh_2'
+  | 'turbo_flutter_1'
+  | 'turbo_flutter_2'
+  | 'nitro_start'
+  | 'nitro_loop'
+  | 'boost_kick';
+const PSSH: TurboSfxName[] = ['turbo_pssh_1', 'turbo_pssh_2'];
+const FLUTTER: TurboSfxName[] = ['turbo_flutter_1', 'turbo_flutter_2'];
 
 /**
  * Real recorded engine loops (CC0 field recordings, cut by scripts/build_engine_loops.py).
@@ -65,6 +78,13 @@ const SFX_FILES: SfxName[] = [
   'click',
   'box_drop',
   'fail',
+  'turbo_pssh_1',
+  'turbo_pssh_2',
+  'turbo_flutter_1',
+  'turbo_flutter_2',
+  'nitro_start',
+  'nitro_loop',
+  'boost_kick',
 ];
 
 export interface DrivingTelemetry {
@@ -105,7 +125,7 @@ export class DriftAudio {
   private engFilter: BiquadFilterNode | null = null;
   private engineSampleActive = false;
 
-  // Nitro afterburner roar
+  // Nitro: recorded turbo whine looped while Shift is held
   private nitroSrc: AudioBufferSourceNode | null = null;
   private nitroFilter: BiquadFilterNode | null = null;
   private nitroGain: GainNode | null = null;
@@ -287,21 +307,7 @@ export class DriftAudio {
     // (The old synthesized sawtooth "exhaust" and sine turbo whine were removed: they made the
     //  engine sound like a machine. The engine is now only the recorded loops above.)
 
-    // C. Nitro rush: low, dark noise under the engine (a mid-band hiss read as a vacuum cleaner)
-    const nSrc = ctx.createBufferSource();
-    nSrc.buffer = pink;
-    nSrc.loop = true;
-    const nFilt = ctx.createBiquadFilter();
-    nFilt.type = 'lowpass';
-    nFilt.frequency.value = 380;
-    nFilt.Q.value = 0.7;
-    const nGain = ctx.createGain();
-    nGain.gain.value = 0.0001;
-    nSrc.connect(nFilt).connect(nGain).connect(sfx);
-    nSrc.start();
-    this.nitroSrc = nSrc;
-    this.nitroFilter = nFilt;
-    this.nitroGain = nGain;
+    // C. Nitro: started by tryStartNitroLoop() once its recording has loaded.
 
     // D. Organic LFO-Modulated Multi-Formant Rubber Tire Scrub & Drift Howl
     const sSrc = ctx.createBufferSource();
@@ -462,9 +468,34 @@ export class DriftAudio {
     this.prevSpeed = 0;
   }
 
+  /** Recorded turbo whine for nitro, looped silently until Shift is held. */
+  private tryStartNitroLoop(): void {
+    if (this.nitroSrc) return;
+    const buf = this.buffers.get('nitro_loop');
+    const graph = audioJuice.getGraph();
+    if (!buf || !graph) return;
+    const { ctx, sfx } = graph;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = ENGINE_LOOP_PAD;
+    src.loopEnd = buf.duration - ENGINE_LOOP_PAD;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 3000;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    src.connect(filt).connect(gain).connect(sfx);
+    src.start(0, ENGINE_LOOP_PAD);
+    this.nitroSrc = src;
+    this.nitroFilter = filt;
+    this.nitroGain = gain;
+  }
+
   /** Continuous real-time racing vehicle + living Tokyo street telemetry update! */
   public updateDriving(t: DrivingTelemetry): void {
     this.tryStartEngineLoops();
+    this.tryStartNitroLoop();
     this.ensureContinuousRigs();
 
     const graph = audioJuice.getGraph();
@@ -542,12 +573,16 @@ export class DriftAudio {
     const targetRpm = Math.min(1.08, 0.18 + gearFrac * 0.74 + (t.isDrifting ? 0.08 : 0) + (t.isUsingNitro || t.boostTimer > 0 ? 0.12 : 0));
     this.smoothRpm += (targetRpm - this.smoothRpm) * Math.min(1, dt * 11);
 
-    // Exhaust overrun crackles & BOV flutter on lift-off / braking / drift entry!
+    // Nitro kicks in: recorded hit, then the looped whine below takes over.
+    if (t.isUsingNitro && !this.prevNitro) {
+      this.playBuffer('nitro_start', 0.55, 1, 0.03);
+    }
+
+    // Blow-off valve on lift-off: drift entry, nitro / boost running out.
     if ((t.isDrifting && !this.prevDrifting && t.speed > 18) || (this.prevNitro && !t.isUsingNitro) || (this.prevBoost && t.boostTimer <= 0)) {
       if (this.popCooldown <= 0) {
-        this.popCooldown = 0.48;
-        this.playTurboBOV(0.55);
-        this.playExhaustPop(t.isDrifting ? 2 : 3);
+        this.popCooldown = 0.6;
+        this.playTurboBOV(t.isDrifting ? 0.6 : 0.8);
       }
     }
     this.prevDrifting = t.isDrifting;
@@ -579,10 +614,11 @@ export class DriftAudio {
       this.engFilter.frequency.setTargetAtTime(2200 + throttleLoad * 4500, now, 0.06);
     }
 
-    // Nitro rush: a low, soft swell under the engine
-    if (this.nitroGain && this.nitroFilter) {
-      this.nitroGain.gain.setTargetAtTime(t.isUsingNitro ? 0.06 : 0.0001, now, 0.08);
-      this.nitroFilter.frequency.setTargetAtTime(t.isUsingNitro ? 300 + spdRatio * 200 : 250, now, 0.08);
+    // Nitro: recorded turbo whine, a little higher and brighter the faster you go.
+    if (this.nitroGain && this.nitroFilter && this.nitroSrc) {
+      this.nitroGain.gain.setTargetAtTime(t.isUsingNitro ? 0.3 : 0.0001, now, t.isUsingNitro ? 0.12 : 0.07);
+      this.nitroFilter.frequency.setTargetAtTime(2600 + spdRatio * 4000, now, 0.1);
+      this.nitroSrc.playbackRate.setTargetAtTime(0.9 + Math.min(1, spdRatio) * 0.22, now, 0.15);
     }
 
     // === 2. PROGRESSIVE TIRE SCRUB -> ORGANIC DRIFT HOWL ===
@@ -656,34 +692,18 @@ export class DriftAudio {
     if (isUp) this.playTurboBOV(underBoost ? 0.72 : 0.34);
   }
 
-  /** Iconic JDM Turbo Blow-Off Valve ("Psshh-stu-tu-tu!") flutter! */
+  /**
+   * Turbo blow-off valve, from real recordings: a "pssh" of released pressure, and on strong
+   * lifts the "stu-tu-tu" flutter after it. strength 0..1 sets the level.
+   */
   private playTurboBOV(strength = 0.5): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const white = this.getWhiteNoise(ctx);
-
-    // 3 rapid cascading flutter bursts ("stu-tu-tu!")
-    const pulses = [0, 0.055, 0.11];
-    pulses.forEach((off, idx) => {
-      const src = ctx.createBufferSource();
-      src.buffer = white;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(3400 - idx * 450, now + off);
-      bp.Q.value = 3.8;
-
-      const g = ctx.createGain();
-      const peak = (0.14 - idx * 0.035) * strength;
-      g.gain.setValueAtTime(0.0001, now + off);
-      g.gain.linearRampToValueAtTime(peak, now + off + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.055);
-
-      src.connect(bp).connect(g).connect(sfx);
-      src.start(now + off);
-      src.stop(now + off + 0.065);
-    });
+    const s = Math.max(0, Math.min(1, strength));
+    const pssh = PSSH[this.pickVariant('pssh', PSSH.length)];
+    this.playBuffer(pssh, 0.12 + s * 0.38, 1.02 + (1 - s) * 0.12, 0.05);
+    if (s >= 0.5) {
+      const flutter = FLUTTER[this.pickVariant('flutter', FLUTTER.length)];
+      this.playBuffer(flutter, 0.2 + s * 0.4, 1, 0.04);
+    }
   }
 
   /** Hot JDM Exhaust Overrun Pops & Crackles! */
@@ -1025,23 +1045,9 @@ export class DriftAudio {
 
   /** Explosive flame-ignition exhaust snap + turbo surge on drift release! */
   public playTurboRelease(tier: 1 | 2 | 3): void {
-    const graph = audioJuice.getGraph();
-    if (graph) {
-      const { ctx, sfx } = graph;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(160 + tier * 28, now);
-      osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.28 + tier * 0.06, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.28);
-    }
-    this.playBuffer('whoosh', 0.42 + tier * 0.1, 0.88 + tier * 0.16, 0.07, 4200);
-    this.playExhaustPop(tier);
+    // Recorded boost rush, bigger and a touch higher for each tier.
+    this.playBuffer('boost_kick', 0.38 + tier * 0.12, 0.94 + tier * 0.05, 0.03);
+    if (tier >= 2) this.playExhaustPop(tier - 1);
     if (tier === 3) this.playKabukiAccent('pon');
   }
 
@@ -1072,7 +1078,7 @@ export class DriftAudio {
 
   /** Pressurized NOS canister hiss + crisp harmonic fill! */
   public playNitroPickup(): void {
-    this.playTurboBOV(0.82);
+    this.playBuffer('nitro_start', 0.4, 1.12, 0.03);
     this.playDriftTier(3);
   }
 

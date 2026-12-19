@@ -304,21 +304,8 @@ export class DriftVFX {
     }
   }
 
+  /** Crumbs and bits around a piece knocked off the truck (the piece itself is thrown by the vehicle rig). */
   public emitDroppedBox(x: number, y: number, z: number, truckVx: number, truckVz: number): void {
-    // Launch a big comedic tumbling box + scatter sparks/food crumbs!
-    this.spawnDebris(
-      x,
-      y,
-      z,
-      truckVx * 0.55 + (Math.random() - 0.5) * 11,
-      7.5 + Math.random() * 4,
-      truckVz * 0.55 + (Math.random() - 0.5) * 11,
-      2.2,
-      2.2,
-      22,
-      true,
-      0xe8483c,
-    );
     const crumbs = [0xf6c343, 0xfff4eb, 0xff8c1a, 0xff5e6c];
     for (let i = 0; i < 6; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -350,7 +337,7 @@ export class DriftVFX {
         truckVx * 0.65 + Math.cos(a) * spd,
         6 + Math.random() * 9,
         truckVz * 0.65 + Math.sin(a) * spd,
-        1.05 + Math.random() * 0.7,
+        0.45 + Math.random() * 0.3, // crumbs only: the real cargo pieces are thrown by the vehicle rig
         1.9,
         24,
         true,

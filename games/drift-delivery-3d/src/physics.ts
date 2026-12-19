@@ -79,6 +79,14 @@ const CORNER_ASSIST_MAX_RATE = 2.3;
 /** Never slow the car below this share of its top speed for the assist. */
 const CORNER_ASSIST_MIN_SPEED = 0.62;
 
+/**
+ * Share of the steady cornering force that reaches the cargo stack. At 1 a clean full drift could
+ * tip the top box off with no crash at all, which players read as boxes falling for no reason.
+ */
+const CARGO_STEADY_G = 0.6;
+/** Seconds the top box must hang past its limit before it falls (time to see it and recover). */
+const CARGO_DROP_GRACE = 0.45;
+
 function wrapAngle(a: number): number {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
@@ -805,7 +813,9 @@ export class DriftPhysics {
     const turnJerk = THREE.MathUtils.clamp(rawTurnJerk, -6, 6);
     this.prevTurnRate = turnRate;
     const smoothLatG = -(turnRate * this.speed * 0.34);
-    const centrifugalG = smoothLatG - turnJerk * 0.32 + extraCargoJolt;
+    // Steady cornering only sways the stack (CARGO_STEADY_G); boxes are knocked off by the sudden
+    // parts: crashes, scrapes, traffic hits and whipping the wheel from side to side.
+    const centrifugalG = smoothLatG * CARGO_STEADY_G - turnJerk * 0.32 + extraCargoJolt;
 
     // Silky, vibration-free body roll driven ONLY by smooth lateral cornering G (never noisy jerk/jolts!)
     this.bodyRoll = THREE.MathUtils.lerp(
@@ -835,6 +845,8 @@ export class DriftPhysics {
     safeMode: boolean,
   ): void {
     const wobbleMult = cargo.wobble / strapStability;
+    // The lean at the top is the sum of every box's lean, so share the push out over tall stacks.
+    const stackShare = Math.min(1, 7 / Math.max(1, this.cargoLinks.length));
     let maxDanger = 0;
     let topIdx = -1;
 
@@ -846,16 +858,19 @@ export class DriftPhysics {
       const parentOx = i === 0 ? 0 : this.cargoLinks[i - 1].ox;
       const parentOz = i === 0 ? 0 : this.cargoLinks[i - 1].oz;
 
-      const heightFactor = 1 + i * 0.28;
-      const springK = Math.max(12, 28 - i * 1.9) * (this.isDrifting ? 0.88 : 1.18);
-      const damp = Math.max(2.6, 4.6 - i * 0.2);
+      // Tuned for a 7-high stack; taller stacks (the 10 pizzas) spread the same sway over more boxes
+      // instead of the top ones being thrown much harder.
+      const level = (i * 6) / Math.max(6, this.cargoLinks.length - 1);
+      const heightFactor = 1 + level * 0.28;
+      const springK = Math.max(12, 28 - level * 1.9) * (this.isDrifting ? 0.88 : 1.18);
+      const damp = Math.max(2.6, 4.6 - level * 0.2);
 
       const relX = link.ox - parentOx;
       const relZ = link.oz - parentOz;
       const toppleX = relX * 4.4 * wobbleMult;
       const rattle = Math.sin(this.runTime * (6.5 + i * 1.4) + i) * Math.min(1, this.speed / 30) * 0.28;
 
-      const accX = latG * 0.31 * heightFactor * wobbleMult + rattle + (parentOx - link.ox) * springK + toppleX - link.vx * damp;
+      const accX = latG * 0.31 * heightFactor * wobbleMult * stackShare + rattle + (parentOx - link.ox) * springK + toppleX - link.vx * damp;
       const accZ = fwdG * 0.32 * heightFactor * wobbleMult + (parentOz - link.oz) * (springK * 1.15) - link.vz * (damp * 1.2);
 
       link.vx += accX * dt;
@@ -880,7 +895,7 @@ export class DriftPhysics {
     if (Math.abs(topLink.ox) >= dropLimit && !order.isSmashRush) {
       this.topDangerTimer += dt;
       this.wasInDanger = true;
-      if (this.topDangerTimer >= 0.22) {
+      if (this.topDangerTimer >= CARGO_DROP_GRACE) {
         this.topDangerTimer = 0;
         this.dropTopBox(events);
       }

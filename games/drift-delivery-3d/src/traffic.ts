@@ -1,6 +1,6 @@
 /**
  * Live Japanese City Traffic Cars + Instanced Animated Sidewalk Pedestrians!
- * - Lazy-loaded Draco traffic GLBs (starts with 1-draw-call cel-shaded placeholders so first frame is instant!).
+ * - Lazy-loaded Draco traffic GLBs (preloaded from the menu; a car only appears once its model is ready).
  * - All pedestrians rendered via 8 InstancedMeshes (= 8 draw calls total instead of ~280!).
  * - Distance-culled traffic + lowDetail traffic cap so renderer.info.render.calls stays well under 90!
  */
@@ -9,6 +9,22 @@ import * as THREE from 'three';
 import { getZoneAt, type OrderDef } from './config';
 import type { TrackWorld } from './track';
 import { instantiateStylizedVehicle, loadVehicleTemplate } from './vehicleModels';
+
+const TRAFFIC_MODEL_URLS = [
+  './models/traffic-van.glb',
+  './models/traffic-taxi.glb',
+  './models/traffic-box-truck.glb',
+  './models/traffic-180sx.glb',
+  './models/traffic-rx7.glb',
+];
+
+/**
+ * Start downloading the traffic car models in the background (call from the menu), so cars are
+ * ready when the race starts instead of popping in late. Loads are cached, so this is safe to repeat.
+ */
+export function preloadTrafficModels(): void {
+  for (const url of TRAFFIC_MODEL_URLS) void loadVehicleTemplate(url).catch(() => {});
+}
 
 interface TrafficCar {
   mesh: THREE.Group;
@@ -72,10 +88,8 @@ export class TrafficSystem {
   private readonly order: OrderDef;
   private readonly dummy = new THREE.Object3D();
 
-  // Instanced ground shadows + placeholder bodies for traffic cars (2 draw calls total!)
+  // Instanced ground shadows for traffic cars (1 draw call)
   private shadowInst: THREE.InstancedMesh | null = null;
-  private placeholderBodyInst: THREE.InstancedMesh | null = null;
-  private placeholderCabInst: THREE.InstancedMesh | null = null;
 
   // Instanced pedestrians (6 draw calls total for ALL ~40 pedestrians — legs & arms paired!)
   private pedTorsoInst: THREE.InstancedMesh | null = null;
@@ -169,27 +183,10 @@ export class TrafficSystem {
       this.shadowInst = new THREE.InstancedMesh(shadowGeo, shadowMat, this.cars.length);
       this.shadowInst.frustumCulled = false;
 
-      // Stylized cel-shaded fallback cars (shown until lazy GLBs finish loading after first playable frame!)
-      const pBodyGeo = new THREE.BoxGeometry(1.9, 0.85, 4.0);
-      const pBodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-      this.placeholderBodyInst = new THREE.InstancedMesh(pBodyGeo, pBodyMat, this.cars.length);
-      this.placeholderBodyInst.frustumCulled = false;
-
-      const pCabGeo = new THREE.BoxGeometry(1.66, 0.65, 2.05);
-      const pCabMat = new THREE.MeshLambertMaterial({ color: 0x2b3650 });
-      this.placeholderCabInst = new THREE.InstancedMesh(pCabGeo, pCabMat, this.cars.length);
-      this.placeholderCabInst.frustumCulled = false;
-
-      const col = new THREE.Color();
-      for (let i = 0; i < this.cars.length; i++) {
-        col.setHex(this.cars[i].colorHex);
-        this.placeholderBodyInst.setColorAt(i, col);
-      }
-      if (this.placeholderBodyInst.instanceColor) this.placeholderBodyInst.instanceColor.needsUpdate = true;
-
-      this.group.add(this.shadowInst, this.placeholderBodyInst, this.placeholderCabInst);
-      this.instancedMeshes.push(this.shadowInst, this.placeholderBodyInst, this.placeholderCabInst);
-      this.disposables.push(shadowGeo, shadowMat, pBodyGeo, pBodyMat, pCabGeo, pCabMat);
+      // No stand-in box cars: a car only shows up (and can be hit) once its real model has loaded.
+      this.group.add(this.shadowInst);
+      this.instancedMeshes.push(this.shadowInst);
+      this.disposables.push(shadowGeo, shadowMat);
     }
   }
 
@@ -374,14 +371,11 @@ export class TrafficSystem {
     const pedCullSq = (this.lowDetail ? 110 : 175) ** 2;
 
     // 1. Move AI Traffic Cars smoothly along spline lanes + distance-cull far cars!
-    let anyPlaceholderVisible = false;
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (!c.active) {
         c.mesh.visible = false;
         this.hideInst(this.shadowInst, c.instIdx);
-        this.hideInst(this.placeholderBodyInst, c.instIdx);
-        this.hideInst(this.placeholderCabInst, c.instIdx);
         continue;
       }
 
@@ -406,24 +400,13 @@ export class TrafficSystem {
 
       c.mesh.visible = inRange && c.modelLoaded;
       if (inRange) {
-        if (c.modelLoaded) {
-          c.mesh.position.set(c.x, 0.02, c.z);
-          c.mesh.rotation.y = c.yaw;
-          for (const w of c.wheels) w.rotation.x += c.speed * dt * 2.2;
-          this.hideInst(this.placeholderBodyInst, c.instIdx);
-          this.hideInst(this.placeholderCabInst, c.instIdx);
-        } else {
-          anyPlaceholderVisible = true;
-          this.dummy.position.set(c.x, 0.56, c.z);
-          this.dummy.rotation.set(0, c.yaw, 0);
-          this.dummy.scale.setScalar(1);
-          this.dummy.updateMatrix();
-          this.placeholderBodyInst?.setMatrixAt(c.instIdx, this.dummy.matrix);
-
-          this.dummy.position.set(c.x, 1.24, c.z);
-          this.dummy.updateMatrix();
-          this.placeholderCabInst?.setMatrixAt(c.instIdx, this.dummy.matrix);
+        if (!c.modelLoaded) {
+          this.hideInst(this.shadowInst, c.instIdx);
+          continue;
         }
+        c.mesh.position.set(c.x, 0.02, c.z);
+        c.mesh.rotation.y = c.yaw;
+        for (const w of c.wheels) w.rotation.x += c.speed * dt * 2.2;
 
         this.dummy.position.set(c.x, 0.05, c.z);
         this.dummy.rotation.set(0, c.yaw, 0);
@@ -432,19 +415,9 @@ export class TrafficSystem {
         this.shadowInst?.setMatrixAt(c.instIdx, this.dummy.matrix);
       } else {
         this.hideInst(this.shadowInst, c.instIdx);
-        this.hideInst(this.placeholderBodyInst, c.instIdx);
-        this.hideInst(this.placeholderCabInst, c.instIdx);
       }
     }
     if (this.shadowInst) this.shadowInst.instanceMatrix.needsUpdate = true;
-    if (this.placeholderBodyInst) {
-      this.placeholderBodyInst.visible = anyPlaceholderVisible;
-      if (anyPlaceholderVisible) this.placeholderBodyInst.instanceMatrix.needsUpdate = true;
-    }
-    if (this.placeholderCabInst) {
-      this.placeholderCabInst.visible = anyPlaceholderVisible;
-      if (anyPlaceholderVisible) this.placeholderCabInst.instanceMatrix.needsUpdate = true;
-    }
 
     // 2. Walk instanced sidewalk pedestrians + turn around before bridge zones + surprised jump!
     if (this.pedTorsoInst) {
@@ -549,7 +522,7 @@ export class TrafficSystem {
 
     if (py < 1.9) {
       for (const c of this.cars) {
-        if (!c.active) continue;
+        if (!c.active || !c.modelLoaded) continue;
         const dx = px - c.x;
         const dz = pz - c.z;
         const distSq = dx * dx + dz * dz;
