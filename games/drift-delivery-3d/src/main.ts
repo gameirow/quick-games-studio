@@ -1170,7 +1170,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Browsers only allow sound after the player touches something: start the song on the first click, tap or key.
 window.addEventListener('pointerdown', () => audio.unlockAndStartMusic(), { once: true });
+window.addEventListener('keydown', () => audio.unlockAndStartMusic(), { once: true });
 window.addEventListener('keyup', (e) => setKey(e.code, false));
 window.addEventListener('blur', () => clearInput());
 
@@ -1434,6 +1436,10 @@ if (import.meta.env.DEV) {
     if (mode === 'title') ui.showTitle(save);
   },
   startOrder: (id: number) => startOrder(id),
+  /** Dev test-driving: live physics, track and the input the game reads each frame. */
+  getPhysics: () => physics,
+  getTrack: () => track,
+  input,
   testAudio: () => {
     audio.unlockAndStartMusic();
     const songs = [];
@@ -1749,6 +1755,7 @@ function animate(now: number): void {
       zone: 'alley',
       active: false,
       inStreetMenu: false,
+      menuMusic: true,
       dt: rawDt,
     });
     if (garageAutoSpin && !garageDragging) {
@@ -1784,6 +1791,7 @@ function animate(now: number): void {
       zone: 'alley',
       active: false,
       inStreetMenu: true,
+      menuMusic: true,
       dt: rawDt,
     });
     camera.fov = THREE.MathUtils.lerp(camera.fov, clipMode ? 62 : 56, Math.min(1, rawDt * 6));

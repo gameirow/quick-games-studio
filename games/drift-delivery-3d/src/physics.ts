@@ -70,6 +70,15 @@ export interface UpgradeLevels {
 /** Turn rate (rad/s) while airborne: ~70% of ground grip steering, enough to line up a landing. */
 const AIR_STEER = 0.55;
 
+/**
+ * Corner assist: when the road ahead bends tighter than the car can turn at this speed, and the
+ * player is steering (or drifting) into that bend, let the car turn up to this rate (rad/s) and
+ * ease the speed down a little so the corner is makeable instead of a wall scrape.
+ */
+const CORNER_ASSIST_MAX_RATE = 2.3;
+/** Never slow the car below this share of its top speed for the assist. */
+const CORNER_ASSIST_MIN_SPEED = 0.62;
+
 function wrapAngle(a: number): number {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
@@ -92,6 +101,10 @@ export class DriftPhysics {
   public slipAngle = 0;
   public speed = 0;
   public steerSmooth = 0;
+  /** 0..1, how hard the corner assist is helping this frame (0 = not at all). */
+  public cornerAssist = 0;
+  /** Dev switch for comparing with and without the corner assist. */
+  public cornerAssistEnabled = true;
   public bodyRoll = 0;
 
   // Drift, Hop, Nitro & Truck HP
@@ -491,6 +504,32 @@ export class DriftPhysics {
       this.slipAngle = THREE.MathUtils.lerp(this.slipAngle, this.steerSmooth * 0.05, Math.min(1, dt * 11));
     }
 
+    // Corner assist (see CORNER_ASSIST_MAX_RATE): aim at a point on the road a short way ahead, on the
+    // player's own line (eased a little toward the middle), so it never cuts into the inside wall.
+    let cornerSpeedCap = Infinity;
+    this.cornerAssist = 0;
+    if (this.cornerAssistEnabled && !this.airborn && this.speed > 8) {
+      const look = 12 + this.speed * 0.45;
+      const ahead = track.sampleAtS(this.trackS + look);
+      const aimLat = this.lateral * 0.7;
+      const dx = ahead.pos.x + ahead.right.x * aimLat - this.x;
+      const dz = ahead.pos.z + ahead.right.z * aimLat - this.z;
+      const dist = Math.max(4, Math.hypot(dx, dz));
+      const alpha = wrapAngle(Math.atan2(dx, dz) - this.travelYaw);
+      const need = (2 * this.speed * Math.sin(alpha)) / dist; // rad/s, + = left
+      const dir = Math.sign(need);
+      const natural = (this.isDrifting ? 1.18 : 0.78) * handling;
+      const intoCorner = this.isDrifting
+        ? this.driftDir === dir && this.steerSmooth * this.driftDir > -0.25
+        : this.steerSmooth * dir > 0.3;
+      if (intoCorner && Math.abs(need) > natural * 0.85 && Math.abs(need) > turnRate * dir) {
+        turnRate = dir * Math.min(Math.abs(need), CORNER_ASSIST_MAX_RATE);
+        this.cornerAssist = Math.min(1, Math.abs(need) / natural - 0.85);
+        // Speed at which the car's own steering would almost manage this bend.
+        cornerSpeedCap = Math.max(baseTopSpeed * CORNER_ASSIST_MIN_SPEED, (this.speed * natural * 1.25) / Math.abs(need));
+      }
+    }
+
     // Apply clean, predictable angular rotation to travelYaw!
     this.travelYaw = wrapAngle(this.travelYaw + turnRate * dt);
     this.heading = wrapAngle(this.travelYaw + this.slipAngle);
@@ -499,7 +538,9 @@ export class DriftPhysics {
     const nitroAdd = this.isUsingNitro ? (15.5 + upgrades.engine * 1.2) * mapSpeed : 0;
     const turboAdd = this.boostTimer > 0 ? this.boostStrength : 0;
     const driftFlowBonus = this.isDrifting ? 2.8 : 0;
-    const targetSpd = input.brake ? baseTopSpeed * 0.35 : baseTopSpeed + Math.max(turboAdd, nitroAdd) + driftFlowBonus;
+    const targetSpd = input.brake
+      ? baseTopSpeed * 0.35
+      : Math.min(cornerSpeedCap, baseTopSpeed + Math.max(turboAdd, nitroAdd) + driftFlowBonus);
     const accel = this.isUsingNitro || this.boostTimer > 0 ? 48 : input.brake ? 42 : 24 + upgrades.engine * 1.6;
 
     if (this.speed < targetSpd) this.speed = Math.min(targetSpd, this.speed + accel * dt);

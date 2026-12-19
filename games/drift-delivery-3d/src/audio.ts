@@ -4,8 +4,8 @@
  * 1. ALIVE 5-SPEED JDM TURBO ENGINE:
  *    - Simulated 5-speed sequential gearbox (1st -> 5th) with real RPM climb, shift-drop, mechanical clunk,
  *      and iconic JDM Turbo Blow-Off Valve ("psshh-stututu!") flutter on upshifts & drift entries!
- *    - Hybrid real CC0 engine loops + warm waveshaped inline-4/rotary exhaust synth reacting to real throttle load!
- *    - Smooth turbocharger spool whine + hot exhaust overrun crackles & pops on braking / lift-off!
+ *    - Real recorded CC0 engine loops (calm / cruising / full throttle), pitch-matched and crossfaded by RPM & throttle.
+ *    - Hot exhaust overrun crackles & pops on braking / lift-off!
  *
  * 2. LIVING ZONE-AWARE TOKYO STREET SOUNDSCAPE:
  *    - Continuous asphalt tire-road rolling hum (mutes mid-air off ramps, thumps back on landing!).
@@ -27,9 +27,10 @@ import { audioJuice } from '../../../shared/audioJuice';
 import type { CargoDef, ZoneKind } from './config';
 import { createCircuitMusicController, type CircuitMusicController, type CircuitSongMeta } from './music';
 
+type EngineLayerName = 'engine_idle' | 'engine_cruise' | 'engine_load';
+
 type SfxName =
-  | 'engine_low'
-  | 'engine_high'
+  | EngineLayerName
   | 'crash'
   | 'smash'
   | 'whoosh'
@@ -39,9 +40,23 @@ type SfxName =
   | 'box_drop'
   | 'fail';
 
+/**
+ * Real recorded engine loops (CC0 field recordings, cut by scripts/build_engine_loops.py).
+ * f0 = each loop's measured firing tone, so every layer is played at the SAME pitch and
+ * crossfading only changes the engine's character (calm -> cruising -> full throttle).
+ */
+const ENGINE_LAYERS: { name: EngineLayerName; f0: number }[] = [
+  { name: 'engine_idle', f0: 52.3 },
+  { name: 'engine_cruise', f0: 64.2 },
+  { name: 'engine_load', f0: 69.2 },
+];
+/** Seconds of pre/post-roll around each loop file (matches PAD in build_engine_loops.py). */
+const ENGINE_LOOP_PAD = 0.12;
+
 const SFX_FILES: SfxName[] = [
-  'engine_low',
-  'engine_high',
+  'engine_idle',
+  'engine_cruise',
+  'engine_load',
   'crash',
   'smash',
   'whoosh',
@@ -65,6 +80,8 @@ export interface DrivingTelemetry {
   zone: ZoneKind;
   active: boolean;
   inStreetMenu: boolean;
+  /** Title screen or garage: play the song properly instead of the muffled pause mix. */
+  menuMusic?: boolean;
   dt: number;
 }
 
@@ -83,22 +100,12 @@ export class DriftAudio {
   private pinkNoiseBuf: AudioBuffer | null = null;
   private whiteNoiseBuf: AudioBuffer | null = null;
 
-  // 1. Hybrid Recorded + Synthesized 5-Speed JDM Engine & Exhaust
-  private engLowSrc: AudioBufferSourceNode | null = null;
-  private engHighSrc: AudioBufferSourceNode | null = null;
-  private engLowGain: GainNode | null = null;
-  private engHighGain: GainNode | null = null;
+  // 1. Recorded engine: three pitch-matched loops crossfaded by RPM and throttle
+  private engLayers: { src: AudioBufferSourceNode; gain: GainNode; f0: number }[] = [];
   private engFilter: BiquadFilterNode | null = null;
   private engineSampleActive = false;
 
-  private synthEngOsc1: OscillatorNode | null = null;
-  private synthEngOsc2: OscillatorNode | null = null;
-  private synthEngFilter: BiquadFilterNode | null = null;
-  private synthEngGain: GainNode | null = null;
-
-  // Turbocharger spool whine + Nitro afterburner roar
-  private turboOsc: OscillatorNode | null = null;
-  private turboGain: GainNode | null = null;
+  // Nitro afterburner roar
   private nitroSrc: AudioBufferSourceNode | null = null;
   private nitroFilter: BiquadFilterNode | null = null;
   private nitroGain: GainNode | null = null;
@@ -210,16 +217,6 @@ export class DriftAudio {
     return buf;
   }
 
-  private makeWarmDriveCurve(): Float32Array<ArrayBuffer> {
-    const samples = 256;
-    const curve = new Float32Array(new ArrayBuffer(samples * 4));
-    for (let i = 0; i < samples; i++) {
-      const x = (i * 2) / samples - 1;
-      curve[i] = Math.tanh(x * 2.6);
-    }
-    return curve;
-  }
-
   private preloadSamples(): void {
     if (this.loadingStarted) return;
     const graph = audioJuice.getGraph();
@@ -233,7 +230,7 @@ export class DriftAudio {
         .then((buf) => {
           if (!buf) return;
           this.buffers.set(name, buf);
-          if ((name === 'engine_low' || name === 'engine_high') && !this.engineSampleActive) {
+          if (name.startsWith('engine_') && !this.engineSampleActive) {
             this.tryStartEngineLoops();
           }
         })
@@ -245,38 +242,39 @@ export class DriftAudio {
 
   private tryStartEngineLoops(): void {
     if (this.engineSampleActive) return;
-    const lowBuf = this.buffers.get('engine_low');
-    const highBuf = this.buffers.get('engine_high');
     const graph = audioJuice.getGraph();
-    if (!lowBuf || !highBuf || !graph) return;
+    const bufs = ENGINE_LAYERS.map((l) => this.buffers.get(l.name));
+    if (!graph || bufs.some((b) => !b)) return;
 
     const { ctx, sfx } = graph;
+    // Gentle tone control only: the recordings already sound like engines.
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 1600;
-    filter.Q.value = 1.1;
+    filter.frequency.value = 3000;
+    filter.Q.value = 0.5;
     filter.connect(sfx);
 
-    const makeLoop = (buf: AudioBuffer) => {
+    this.engLayers = ENGINE_LAYERS.map((layer, i) => {
+      const buf = bufs[i]!;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      const g = ctx.createGain();
-      g.gain.value = 0.0001;
-      src.connect(g);
-      g.connect(filter);
-      src.start();
-      return { src, g };
-    };
-
-    const low = makeLoop(lowBuf);
-    const high = makeLoop(highBuf);
-    this.engLowSrc = low.src;
-    this.engLowGain = low.g;
-    this.engHighSrc = high.src;
-    this.engHighGain = high.g;
+      // Loop only the seamless body; the pre/post-roll hides MP3 padding at the file edges.
+      src.loopStart = ENGINE_LOOP_PAD;
+      src.loopEnd = buf.duration - ENGINE_LOOP_PAD;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(gain).connect(filter);
+      // Random start offset so the layers never line up the same way twice.
+      src.start(0, ENGINE_LOOP_PAD + Math.random() * (buf.duration - 3 * ENGINE_LOOP_PAD));
+      return { src, gain, f0: layer.f0 };
+    });
     this.engFilter = filter;
     this.engineSampleActive = true;
+  }
+
+  private muteEngine(now: number, tau = 0.06): void {
+    for (const l of this.engLayers) l.gain.gain.setTargetAtTime(0.0001, now, tau);
   }
 
   private ensureContinuousRigs(): void {
@@ -286,56 +284,17 @@ export class DriftAudio {
     const { ctx, sfx } = graph;
     const pink = this.getPinkNoise(ctx);
 
-    // A. Warm Waveshaped JDM Exhaust Growl Layer (gives instant visceral acceleration & gear-shift pitch response!)
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = this.makeWarmDriveCurve();
+    // (The old synthesized sawtooth "exhaust" and sine turbo whine were removed: they made the
+    //  engine sound like a machine. The engine is now only the recorded loops above.)
 
-    const engFilt = ctx.createBiquadFilter();
-    engFilt.type = 'lowpass';
-    engFilt.frequency.value = 520;
-    engFilt.Q.value = 2.4;
-
-    const engGain = ctx.createGain();
-    engGain.gain.value = 0.0001;
-
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sawtooth';
-    osc1.frequency.value = 65;
-
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.value = 130;
-
-    osc1.connect(shaper);
-    osc2.connect(shaper);
-    shaper.connect(engFilt).connect(engGain).connect(sfx);
-    osc1.start();
-    osc2.start();
-
-    this.synthEngOsc1 = osc1;
-    this.synthEngOsc2 = osc2;
-    this.synthEngFilter = engFilt;
-    this.synthEngGain = engGain;
-
-    // B. Silky Turbocharger Spool Whine
-    const tOsc = ctx.createOscillator();
-    tOsc.type = 'sine';
-    tOsc.frequency.value = 2400;
-    const tGain = ctx.createGain();
-    tGain.gain.value = 0.0001;
-    tOsc.connect(tGain).connect(sfx);
-    tOsc.start();
-    this.turboOsc = tOsc;
-    this.turboGain = tGain;
-
-    // C. Continuous Nitro Afterburner Jet Roar
+    // C. Nitro rush: low, dark noise under the engine (a mid-band hiss read as a vacuum cleaner)
     const nSrc = ctx.createBufferSource();
     nSrc.buffer = pink;
     nSrc.loop = true;
     const nFilt = ctx.createBiquadFilter();
-    nFilt.type = 'bandpass';
-    nFilt.frequency.value = 680;
-    nFilt.Q.value = 1.4;
+    nFilt.type = 'lowpass';
+    nFilt.frequency.value = 380;
+    nFilt.Q.value = 0.7;
     const nGain = ctx.createGain();
     nGain.gain.value = 0.0001;
     nSrc.connect(nFilt).connect(nGain).connect(sfx);
@@ -493,10 +452,7 @@ export class DriftAudio {
     const mute = (g: GainNode | null, tau = 0.06) => {
       if (g) g.gain.setTargetAtTime(0.0001, now, tau);
     };
-    mute(this.engLowGain);
-    mute(this.engHighGain);
-    mute(this.synthEngGain);
-    mute(this.turboGain);
+    this.muteEngine(now);
     mute(this.nitroGain);
     mute(this.skidGain, 0.04);
     mute(this.roadGain);
@@ -520,10 +476,7 @@ export class DriftAudio {
       const mute = (g: GainNode | null, tau = 0.06) => {
         if (g) g.gain.setTargetAtTime(0.0001, now, tau);
       };
-      mute(this.engLowGain);
-      mute(this.engHighGain);
-      mute(this.synthEngGain);
-      mute(this.turboGain);
+      this.muteEngine(now);
       mute(this.nitroGain);
       mute(this.skidGain, 0.04);
       mute(this.roadGain);
@@ -533,7 +486,13 @@ export class DriftAudio {
         this.cityGain.gain.setTargetAtTime(t.inStreetMenu ? 0.042 : 0.015, now, 0.18);
         this.cityFilter.frequency.setTargetAtTime(t.inStreetMenu ? 420 : 240, now, 0.18);
       }
-      audioJuice.setMusicIntensity(0.18);
+      if (t.menuMusic) {
+        // Drums + bass + riff, no soaring lead: the song is clearly playing, the drive still lifts it.
+        audioJuice.setMusicIntensity(0.45);
+        audioJuice.setMusicFocus('play');
+      } else {
+        audioJuice.setMusicIntensity(0.18);
+      }
       return;
     }
 
@@ -595,42 +554,35 @@ export class DriftAudio {
     this.prevNitro = t.isUsingNitro;
     this.prevBoost = t.boostTimer > 0;
 
-    // Drive Recorded CC0 Engine Samples with REAL Gear-Shifted RPM!
-    if (this.engineSampleActive && this.engLowSrc && this.engHighSrc && this.engLowGain && this.engHighGain && this.engFilter) {
-      const highMix = Math.min(1, Math.max(0, (this.smoothRpm - 0.32) * 1.45));
-      const baseVol = (0.16 + throttleLoad * 0.14) * (0.75 + spdRatio * 0.25);
-      this.engLowGain.gain.setTargetAtTime(baseVol * (1 - highMix * 0.7), now, 0.05);
-      this.engHighGain.gain.setTargetAtTime(baseVol * (0.16 + highMix * 0.92), now, 0.05);
-
-      const gearPitchBase = 0.74 + (this.currentGear - 1) * 0.06;
-      const lowRate = gearPitchBase + this.smoothRpm * 0.72;
-      const highRate = gearPitchBase - 0.06 + this.smoothRpm * 0.82 + (t.isUsingNitro ? 0.14 : 0);
-      this.engLowSrc.playbackRate.setTargetAtTime(lowRate, now, 0.04);
-      this.engHighSrc.playbackRate.setTargetAtTime(highRate, now, 0.04);
-      this.engFilter.frequency.setTargetAtTime(850 + throttleLoad * 2400 + this.smoothRpm * 1200, now, 0.05);
+    // Recorded engine: one target firing tone from the simulated gearbox RPM; each loop is
+    // replayed at whatever rate hits that tone, so the blend never sounds like two engines.
+    if (this.engineSampleActive && this.engFilter && this.engLayers.length === 3) {
+      const boosting = t.isUsingNitro || t.boostTimer > 0;
+      const toneHz = 46 + this.smoothRpm * 54 + (this.currentGear - 1) * 2.5 + (boosting ? 4 : 0);
+      const rpmPos = Math.min(1, Math.max(0, (toneHz - 46) / 60));
+      const smooth = (v: number, a: number, b: number) => {
+        const u = Math.min(1, Math.max(0, (v - a) / (b - a)));
+        return u * u * (3 - 2 * u);
+      };
+      // Layer weights: calm at low RPM, cruising above it, full-throttle loop under load.
+      const loadW = smooth(throttleLoad, 0.5, 0.95) * (0.5 + 0.5 * rpmPos);
+      const idleW = (1 - smooth(rpmPos, 0.1, 0.45)) * (1 - loadW * 0.8);
+      const cruiseW = Math.max(0.05, 1 - idleW) * (1 - loadW * 0.55);
+      const weights = [idleW, cruiseW, loadW];
+      const sum = weights.reduce((a, b) => a + b, 0) + 1e-6;
+      // Overall level: about 7 dB under the old engine; lifts a little with throttle.
+      const master = 0.2 + throttleLoad * 0.12;
+      this.engLayers.forEach((layer, i) => {
+        layer.gain.gain.setTargetAtTime(master * Math.sqrt(weights[i] / sum), now, 0.06);
+        layer.src.playbackRate.setTargetAtTime(toneHz / layer.f0, now, 0.04);
+      });
+      this.engFilter.frequency.setTargetAtTime(2200 + throttleLoad * 4500, now, 0.06);
     }
 
-    // Drive Warm Waveshaped JDM Exhaust Synth (makes acceleration unmistakably punchy & alive!)
-    if (this.synthEngOsc1 && this.synthEngOsc2 && this.synthEngFilter && this.synthEngGain) {
-      const baseHz = 52 + this.smoothRpm * 98 + (this.currentGear - 1) * 8 + (t.isUsingNitro ? 16 : 0);
-      this.synthEngOsc1.frequency.setTargetAtTime(baseHz, now, 0.035);
-      this.synthEngOsc2.frequency.setTargetAtTime(baseHz * 2.004, now, 0.035);
-      this.synthEngFilter.frequency.setTargetAtTime(280 + throttleLoad * 920 + this.smoothRpm * 620, now, 0.05);
-      const synthVol = 0.045 + throttleLoad * 0.075;
-      this.synthEngGain.gain.setTargetAtTime(synthVol, now, 0.05);
-    }
-
-    // Drive Silky Turbocharger Spool Whine (spools up on hard throttle / drift / nitro!)
-    if (this.turboOsc && this.turboGain) {
-      const boostDrive = Math.max(0, throttleLoad - 0.5) * 1.4 + (t.isUsingNitro || t.boostTimer > 0 ? 0.65 : 0);
-      this.turboOsc.frequency.setTargetAtTime(2200 + this.smoothRpm * 2800 + (t.isUsingNitro ? 1100 : 0), now, 0.07);
-      this.turboGain.gain.setTargetAtTime(Math.min(0.032, boostDrive * 0.022), now, 0.08);
-    }
-
-    // Drive Continuous Nitro Afterburner Roar
+    // Nitro rush: a low, soft swell under the engine
     if (this.nitroGain && this.nitroFilter) {
-      this.nitroGain.gain.setTargetAtTime(t.isUsingNitro ? 0.24 : 0.0001, now, 0.045);
-      this.nitroFilter.frequency.setTargetAtTime(t.isUsingNitro ? 820 + spdRatio * 550 : 400, now, 0.06);
+      this.nitroGain.gain.setTargetAtTime(t.isUsingNitro ? 0.06 : 0.0001, now, 0.08);
+      this.nitroFilter.frequency.setTargetAtTime(t.isUsingNitro ? 300 + spdRatio * 200 : 250, now, 0.08);
     }
 
     // === 2. PROGRESSIVE TIRE SCRUB -> ORGANIC DRIFT HOWL ===
@@ -647,7 +599,7 @@ export class DriftAudio {
     // === 3. LIVING STREET SOUNDSCAPE: ROAD CONTACT + WIND RUSH + ZONE AMBIENCE ===
     // Asphalt tire rolling hum (cuts out cleanly mid-air off ramps!)
     if (this.roadGain && this.roadFilter) {
-      const roadVol = t.airborn ? 0.0001 : Math.min(0.18, 0.03 + spdRatio * 0.13);
+      const roadVol = t.airborn ? 0.0001 : Math.min(0.08, 0.015 + spdRatio * 0.06);
       this.roadGain.gain.setTargetAtTime(roadVol, now, 0.06);
       this.roadFilter.frequency.setTargetAtTime(160 + spdRatio * 290 + (t.zone === 'bridge' ? 85 : 0), now, 0.08);
     }
@@ -664,7 +616,8 @@ export class DriftAudio {
     // Quadratic aerodynamic wind rush (opens up on Bridge & Nitro!)
     if (this.windGain && this.windFilter) {
       const windZoneMult = t.zone === 'bridge' ? 1.55 : t.zone === 'hillside' ? 1.2 : 0.85;
-      const windVol = Math.min(0.24, Math.pow(spdRatio, 1.8) * 0.12 * windZoneMult + (t.isUsingNitro ? 0.08 : 0));
+      // Kept low: loud filtered noise is what made the old mix sound like a vacuum cleaner.
+      const windVol = Math.min(0.08, Math.pow(spdRatio, 1.8) * 0.045 * windZoneMult + (t.isUsingNitro ? 0.02 : 0));
       this.windGain.gain.setTargetAtTime(windVol, now, 0.09);
       this.windFilter.frequency.setTargetAtTime(340 + spdRatio * 1350 + (t.zone === 'bridge' ? 350 : 0), now, 0.1);
     }
@@ -1600,11 +1553,7 @@ export class DriftAudio {
 
   public dispose(): void {
     const nodes: (AudioScheduledSourceNode | null)[] = [
-      this.engLowSrc,
-      this.engHighSrc,
-      this.synthEngOsc1,
-      this.synthEngOsc2,
-      this.turboOsc,
+      ...this.engLayers.map((l) => l.src),
       this.nitroSrc,
       this.skidSrc,
       this.skidLfo,
