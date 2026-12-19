@@ -4,16 +4,18 @@ import { addBackdrop } from './backdrop.ts';
 import { growGrass } from './grass.ts';
 import { buildGround, groundY, lakeIce, penFloor } from './ground.ts';
 import { IGLOOS, iglooGeometry, insideIgloo } from './igloo.ts';
+import { acaciaGeometry, insideAcacia } from './acacia.ts';
 import { LOOK, type Look } from './look.ts';
 import { FIELD } from './tuning.ts';
 
 export const EYE = new THREE.Vector3(...FIELD.eye), PEN = FIELD.pen;
 const ART = './art/';
 /** Cover stops plungers and keeps pickups clear of obstacles. */
-function blocked(p: THREE.Vector3, ice: boolean): boolean {
+function blocked(p: THREE.Vector3, ice: boolean, savanna = false): boolean {
   return (ice ? IGLOOS : FIELD.cover).some(([x, z, s], i) => {
     const y = (p.y - groundY(x, z)) / s, dx = (p.x - x) / s, dz = (p.z - z) / s;
     if (ice) return insideIgloo(dx, y, dz, i);
+    if (savanna) return insideAcacia(dx, y, dz);
     const r = Math.hypot(dx, dz);
     return y < 3.2 ? r < 0.6 : Math.hypot(r, y - 5) < 2.6;
   });
@@ -65,7 +67,7 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   }
   scene.add(barnLights);
   const trees = place(treeG, FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 })));
-  let igloos: THREE.InstancedMesh | null = null;
+  let igloos: THREE.InstancedMesh | null = null, acacias: THREE.InstancedMesh | null = null;
   const hay = place(hayG, FIELD.hay.map(([x, z], i) => ({ x, y: groundY(x, z) - 0.06, z, yaw: i * 1.3 + 0.4, s: 0.95 })));
   // a ring of smaller trees along the rim ties the 3D field to the painting behind it
   const far = place(farG, [-66, -58, -44, -37, -27, -15, -4, 3, 13, 30, 37, 45, 55, 63].map((d, i) => { const a = THREE.MathUtils.degToRad(d), r = 128 + ((i * 37) % 17), x = Math.sin(a) * r, z = -Math.cos(a) * r; return { x, y: groundY(x, z) - 0.1, z, yaw: i, s: 0.95 + ((i * 7) % 5) * 0.12 }; }), false);
@@ -149,14 +151,21 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
       igloos = place(iglooGeometry(), IGLOOS.map(([x, z, s, yaw]) => ({ x, y: groundY(x, z), z, s, yaw })));
     }
     if (igloos) igloos.visible = ice;
-    if (trees) trees.visible = !ice;
-    snow.visible = ice; if (far) far.visible = !moon && !city && !ice;
-    if (barn) barn.visible = !city && !ice;
-    if (hay) hay.visible = !city && !ice; // the rear bales intersect the igloos
+    const sav = !!l.savanna;
+    if (sav && !acacias) { // the field's trees in the same spots, plus a ring along the rim where the far trees stand
+      const ring = [-66, -58, -44, -37, -27, -15, -4, 3, 13, 30, 37, 45, 55, 63].map((d, i) => { const a = THREE.MathUtils.degToRad(d), r = 128 + ((i * 37) % 17), x = Math.sin(a) * r, z = -Math.cos(a) * r; return { x, y: groundY(x, z) - 0.1, z, yaw: i, s: 0.8 + ((i * 7) % 5) * 0.1 }; });
+      acacias = place(acaciaGeometry(), [...FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 })), ...ring]);
+    }
+    if (acacias) acacias.visible = sav;
+    if (trees) trees.visible = !ice && !sav;
+    grass.flowers.visible = !sav;
+    snow.visible = ice; if (far) far.visible = !moon && !city && !ice && !sav;
+    if (barn) barn.visible = !city && !ice && !sav;
+    if (hay) hay.visible = !city && !ice && !sav; // the rear bales intersect the igloos
     grass.mat.visible = !bare; if (groundM.vertexColors === bare) { groundM.vertexColors = !bare; groundM.needsUpdate = true; } setPanic(panic);
   };
   dress(look);
   const low = () => { void swap(`${ART}${now.backdrop}-low.webp`); };
-  return { sun, low, blocked: (p) => blocked(p, !!now.ice), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; }, setPanic, setFogWave,
+  return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; }, setPanic, setFogWave,
     async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(`${ART}${l.backdrop}.webp`))) return false; dress(l); return true; } };
 }

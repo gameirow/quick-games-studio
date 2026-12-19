@@ -32,7 +32,7 @@ function flower(): THREE.BufferGeometry {
 }
 
 /** Grass and flowers over the whole field. It sways a little; `uTime` drives it. */
-export function growGrass(scene: THREE.Scene): { group: THREE.Group; mat: THREE.MeshLambertMaterial; time: { value: number }; thin(k: number): void } {
+export function growGrass(scene: THREE.Scene): { group: THREE.Group; mat: THREE.MeshLambertMaterial; time: { value: number }; thin(k: number): void; flowers: THREE.InstancedMesh } {
   const time = { value: 0 }, group = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = (q) => {
     q.uniforms.uTime = time; q.vertexShader = 'uniform float uTime;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 at = instanceMatrix[3].xyz; float sway = position.y * position.y * 0.32; transformed.x += sway * (sin(uTime * 1.7 + at.x * 0.16 + at.z * 0.11) + 0.4 * sin(uTime * 4.3 + at.x)); transformed.z += sway * 0.5 * sin(uTime * 1.3 + at.z * 0.2);');
@@ -42,13 +42,13 @@ export function growGrass(scene: THREE.Scene): { group: THREE.Group; mat: THREE.
   const sow = (geo: THREE.BufferGeometry, n: number, spot: () => [number, number], size: [number, number], tint: (x: number, z: number, c: THREE.Color) => void, spin = 6.28) => {
     const im = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
     for (let i = 0; i < n; i++) { let [x, z] = spot(); while (inPen(x, z)) [x, z] = spot(); const s = size[0] + rnd() * (size[1] - size[0]); im.setMatrixAt(i, M.compose(P.set(x, groundY(x, z) - 0.03, z), Q.setFromAxisAngle(up, (rnd() - 0.5) * spin), S.set(s, s * (0.85 + rnd() * 0.3), s))); tint(x, z, c); im.setColorAt(i, c); }
-    im.frustumCulled = false; im.receiveShadow = true; group.add(im); full.push([im, n]);
+    im.frustumCulled = false; im.receiveShadow = true; group.add(im); full.push([im, n]); return im;
   };
   const strip = (z0: number, z1: number): (() => [number, number]) => () => { const z = z0 - rnd() * (z0 - z1); return [(rnd() - 0.5) * (44 - z * 1.25), z]; };
   const own = (x: number, z: number, c: THREE.Color) => { soil(x, z, c).multiplyScalar(0.94 + rnd() * 0.16); };
   sow(clump(16, 0.75, 0.5, 0.045, true), GRASS.near, strip(-3, -52), [0.8, 1.3], own); sow(clump(13, 1.15, 0.5, 0.075, false), GRASS.far, strip(-50, -140), [0.85, 1.25], own);
   // patches of one colour; never pink or white, which read as pigs and chickens from the lookout
   const beds = Array.from({ length: 26 }, () => ({ at: strip(-8, -80)(), c: [0xffd94a, 0xffe27a, 0x8fa8ff, 0xb48cf0][Math.floor(rnd() * 4)] })); let bed = beds[0];
-  sow(flower(), GRASS.flowers, () => { bed = beds[Math.floor(rnd() * beds.length)]; return [bed.at[0] + (rnd() + rnd() - 1) * 5, bed.at[1] + (rnd() + rnd() - 1) * 4]; }, [0.6, 0.95], (_x, _z, c) => c.setHex(bed.c), 0.8);
-  scene.add(group); return { group, mat, time, thin(k) { for (const [m, n] of full) m.count = Math.round(n * k); } };
+  const flowers = sow(flower(), GRASS.flowers, () => { bed = beds[Math.floor(rnd() * beds.length)]; return [bed.at[0] + (rnd() + rnd() - 1) * 5, bed.at[1] + (rnd() + rnd() - 1) * 4]; }, [0.6, 0.95], (_x, _z, c) => c.setHex(bed.c), 0.8);
+  scene.add(group); return { group, mat, time, flowers, thin(k) { for (const [m, n] of full) m.count = Math.round(n * k); } };
 }

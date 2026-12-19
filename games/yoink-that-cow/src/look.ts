@@ -14,6 +14,7 @@ export interface Look {
   /** Dino Valley: rising orange volcanic embers. */ embers?: boolean;
   /** Runaway City: bare concrete rooftop (no grass, barn, hay or far trees). */ city?: boolean;
   /** Haunted Swamp: murky puddles & rolling mist. */ swamp?: boolean;
+  /** Savanna: flat-topped acacias instead of the farm's trees, no barn, hay or flowers. */ savanna?: boolean;
 }
 export const LOOK: Partial<Record<PlaceId, Look>> = {
   farm: {
@@ -34,7 +35,7 @@ export const LOOK: Partial<Record<PlaceId, Look>> = {
   },
   savanna: {
     backdrop: 'bg-savanna', tint: [1.04, 1.0, 0.94], sky: { low: [0.98, 0.79, 0.5], high: [0.3, 0.5, 0.8], night: false }, fog: { color: 0xe8cfa0, near: 95, far: 330 },
-    hemi: { sky: 0xffebd0, ground: 0xb8863c, power: 1.75 }, sun: { color: 0xffcb82, power: 3.25 }, ground: [1.56, 1.18, 0.64], grass: [1.34, 0.98, 0.46], props: [1.08, 0.95, 0.78], clouds: true, fireflies: false,
+    hemi: { sky: 0xffebd0, ground: 0xb8863c, power: 1.75 }, sun: { color: 0xffcb82, power: 3.25 }, ground: [2.55, 0.95, 3.4], grass: [2.2, 0.82, 2.6], props: [1.08, 0.95, 0.78], clouds: true, fireflies: false, savanna: true,
   },
   dino: {
     backdrop: 'bg-dino', tint: [1.0, 1.02, 0.96], sky: { low: [0.88, 0.78, 0.6], high: [0.22, 0.48, 0.58], night: false }, fog: { color: 0xbfc9a8, near: 88, far: 310 },
