@@ -227,7 +227,8 @@ export interface OrderDef {
   points: [number, number][];
   /** Scenery zone transitions along the circuit */
   zones: ZoneSpan[];
-  ramps: number[];
+  /** Fraction of the circuit at the takeoff lip. Omit on tracks without a straight bridge runout. */
+  bridgeJump?: number;
   boosts: number[];
   /** Collectible on-road Nitro Boost Canister progress fractions */
   nitroPickups: number[];
@@ -538,7 +539,7 @@ export const ORDERS: OrderDef[] = [
       { from: 0.56, to: 0.80, kind: 'bridge' },
       { from: 0.80, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.34, 0.72],
+    bridgeJump: 0.584,
     boosts: [0.24, 0.68],
     nitroPickups: [0.09, 0.21, 0.36, 0.52, 0.66, 0.82, 0.93],
     smashDensity: 1.2,
@@ -574,7 +575,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.54, to: 0.82, kind: 'alley' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.22, 0.58, 0.86],
     boosts: [0.06, 0.28, 0.48, 0.70, 0.90],
     nitroPickups: [0.10, 0.24, 0.39, 0.54, 0.69, 0.84, 0.94],
     smashDensity: 1.35,
@@ -610,7 +610,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.82, kind: 'bridge' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.18, 0.44, 0.72, 0.90],
     boosts: [0.06, 0.26, 0.50, 0.70, 0.88],
     nitroPickups: [0.08, 0.22, 0.36, 0.52, 0.66, 0.80, 0.93],
     smashDensity: 2.1,
@@ -647,7 +646,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.64, to: 0.78, kind: 'bridge' },
       { from: 0.78, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.28, 0.66, 0.86],
     boosts: [0.06, 0.25, 0.46, 0.68, 0.88],
     nitroPickups: [0.09, 0.22, 0.36, 0.50, 0.64, 0.79, 0.92],
     smashDensity: 1.35,
@@ -684,7 +682,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.54, to: 0.68, kind: 'bridge' },
       { from: 0.68, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.20, 0.46, 0.72, 0.90],
     boosts: [0.05, 0.24, 0.44, 0.64, 0.84],
     nitroPickups: [0.08, 0.20, 0.33, 0.47, 0.61, 0.76, 0.90],
     smashDensity: 1.5,
@@ -720,7 +717,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.44, to: 0.64, kind: 'bridge' },
       { from: 0.64, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.16, 0.40, 0.64, 0.86],
     boosts: [0.06, 0.26, 0.50, 0.72, 0.90],
     nitroPickups: [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.88, 0.95],
     smashDensity: 1.55,
@@ -758,7 +754,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.82, kind: 'alley' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.24, 0.56, 0.84],
     boosts: [0.06, 0.28, 0.48, 0.72, 0.90],
     nitroPickups: [0.10, 0.24, 0.39, 0.54, 0.69, 0.85, 0.94],
     smashDensity: 1.4,
@@ -794,7 +789,7 @@ export const ORDERS: OrderDef[] = [
       { from: 0.42, to: 0.80, kind: 'bridge' },
       { from: 0.80, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.16, 0.44, 0.68, 0.88],
+    bridgeJump: 0.792,
     boosts: [0.05, 0.22, 0.40, 0.60, 0.78, 0.92],
     nitroPickups: [0.08, 0.19, 0.32, 0.46, 0.60, 0.74, 0.86, 0.94],
     smashDensity: 2.0,
@@ -831,7 +826,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.72, to: 0.88, kind: 'hillside' },
       { from: 0.88, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.22, 0.58, 0.84],
     boosts: [0.06, 0.28, 0.50, 0.70, 0.89],
     nitroPickups: [0.09, 0.22, 0.36, 0.50, 0.65, 0.80, 0.93],
     smashDensity: 1.4,
@@ -868,7 +862,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.78, kind: 'bridge' },
       { from: 0.78, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.18, 0.42, 0.68, 0.88],
     boosts: [0.05, 0.24, 0.44, 0.64, 0.82, 0.93],
     nitroPickups: [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.89],
     smashDensity: 1.45,
@@ -904,7 +897,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.48, to: 0.84, kind: 'hillside' },
       { from: 0.84, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.22, 0.44, 0.68, 0.88],
     boosts: [0.06, 0.24, 0.42, 0.62, 0.80, 0.92],
     nitroPickups: [0.09, 0.21, 0.35, 0.49, 0.64, 0.78, 0.91],
     smashDensity: 1.45,
@@ -942,7 +934,7 @@ export const ORDERS: OrderDef[] = [
       { from: 0.52, to: 0.76, kind: 'hillside' },
       { from: 0.76, to: 1.0, kind: 'plaza' },
     ],
-    ramps: [0.16, 0.42, 0.66, 0.88],
+    bridgeJump: 0.420,
     boosts: [0.05, 0.22, 0.40, 0.58, 0.76, 0.91],
     nitroPickups: [0.08, 0.19, 0.31, 0.44, 0.57, 0.70, 0.83, 0.94],
     smashDensity: 1.6,

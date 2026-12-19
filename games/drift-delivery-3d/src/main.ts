@@ -1675,12 +1675,19 @@ function animate(now: number): void {
     const sinC = Math.sin(camYaw);
     const cosC = Math.cos(camYaw);
     const roofLift = Math.max(0, getVehicleDef().cargoAnchorY - 1.0) * 0.72;
-    const back = (clipMode ? 9.2 : 11.8) + roofLift * 1.4;
-    const up = (clipMode ? 4.8 : 6.0) + roofLift;
+    // Rise before the ramp so even a tall stack leaves the broken deck and landing visible.
+    const jump = track.bridgeJump;
+    const jumpView = jump
+      ? THREE.MathUtils.smoothstep(physics.trackS, jump.lip - 60, jump.lip - 12) *
+        (1 - THREE.MathUtils.smoothstep(physics.trackS, jump.lip + 4, jump.landing + 28))
+      : 0;
+    const back = (clipMode ? 9.2 : 11.8) + roofLift * 1.4 + jumpView * 4;
+    const up = (clipMode ? 4.8 : 6.0) + roofLift + jumpView * 5;
+    const lookDistance = 14 - jumpView * 6;
     const lookLeadX = (ahead1.pos.x - physics.x) * 0.08;
     const lookLeadZ = (ahead1.pos.z - physics.z) * 0.08;
     desiredCamPos.set(physics.x - sinC * back, physics.y + up, physics.z - cosC * back);
-    desiredCamLook.set(physics.x + sinC * 14 + lookLeadX, physics.y + 1.8 + roofLift * 0.45, physics.z + cosC * 14 + lookLeadZ);
+    desiredCamLook.set(physics.x + sinC * lookDistance + lookLeadX, physics.y + 1.8 + roofLift * 0.45, physics.z + cosC * lookDistance + lookLeadZ);
 
     camPos.lerp(desiredCamPos, Math.min(1, rawDt * 10));
     camLook.lerp(desiredCamLook, Math.min(1, rawDt * 14));

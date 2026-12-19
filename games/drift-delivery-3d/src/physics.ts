@@ -3,19 +3,20 @@
  *
  * Why this feels 100x better (proven arcade drift architecture):
  * 1. Decouples TRAVEL DIRECTION (travelYaw) from VISUAL CAR POSE (driftVisualAngle):
- *    - Car glides smoothly along a predictable, controllable arc while posing 22°–34° sideways!
+ *    - Car glides smoothly along a predictable, controllable arc while posing 22Â°â€“34Â° sideways!
  * 2. True Mario Kart 8 Counter-Steer Authority:
  *    - Inside steer (align = +1): 1.95 rad/s razor-sharp apex carving (2x tighter than normal steering!).
  *    - Neutral (align = 0):       0.92 rad/s smooth sweeping boulevard drift.
- *    - Counter-steer (align = -1): 0.08 rad/s straightens out immediately — NEVER forces you into a wall!
+ *    - Counter-steer (align = -1): 0.08 rad/s straightens out immediately â€” NEVER forces you into a wall!
  * 3. Crisp 0.14s Mario Kart "Drift Hop" on initiation (only locks direction once you steer Left or Right).
  * 4. ZERO pinball wall bounce: touching a guardrail glides cleanly parallel to the rail (no ping-ponging!).
- * 5. Exact Three.js right-handed basis everywhere: right = (-sin? no: fwd×up = (-fz, 0, fx)) matching track.ts!
+ * 5. Exact Three.js right-handed basis everywhere: right = (-sin? no: fwdÃ—up = (-fz, 0, fx)) matching track.ts!
  * 6. Full Nitro tank (SHIFT), Truck HP (Smoke->Fire->Explosion), Live x2/x3/x4 Multiplier Bars,
  *    and chaotic coupled multi-link cargo pendulum!
  */
 
 import * as THREE from 'three';
+import { jumpHeight, RAMP_LENGTH } from './bridgeJump';
 import type { CargoDef, OrderDef, VehicleDef } from './config';
 import type { NitroPickup, SmashProp, TrackWorld } from './track';
 import type { TrafficSystem } from './traffic';
@@ -23,8 +24,8 @@ import type { TrafficSystem } from './traffic';
 export interface InputState {
   left: boolean;
   right: boolean;
-  drift: boolean; // SPACE — Mario Kart hop + tight controllable drift + 3-tier mini-turbo
-  nitro: boolean; // SHIFT — burn Blue Nitro tank
+  drift: boolean; // SPACE â€” Mario Kart hop + tight controllable drift + 3-tier mini-turbo
+  nitro: boolean; // SHIFT â€” burn Blue Nitro tank
   brake: boolean; // S / Down
 }
 
@@ -127,7 +128,7 @@ export class DriftPhysics {
   public hp = 100;
   public maxHp = 100;
   public truckExploded = false;
-  /** Purely visual Mario Kart drift hop height (0..0.28m) — NEVER shakes camera! */
+  /** Purely visual Mario Kart drift hop height (0..0.28m) â€” NEVER shakes camera! */
   public hopVisualY = 0;
   private hopTimer = 0;
   private prevDriftPressed = false;
@@ -174,7 +175,6 @@ export class DriftPhysics {
 
   private wallScrapeCooldown = 0;
   private trafficHitCooldown = 0;
-  private onRampLastFrame = false;
   private lapHalfwayPassed = false;
 
   public reset(track: TrackWorld, vehicle: VehicleDef, cargo: CargoDef, upgrades: UpgradeLevels): void {
@@ -247,12 +247,16 @@ export class DriftPhysics {
     this.coinStreakTimer = 0;
     this.wallScrapeCooldown = 0;
     this.trafficHitCooldown = 0;
-    this.onRampLastFrame = false;
     this.lapHalfwayPassed = false;
   }
 
   public reviveTruckAndCargo(track: TrackWorld): void {
-    const smp = track.sampleAtS(Math.max(10, this.trackS - 8));
+    const jump = track.bridgeJump;
+    const respawn = this.trackS - 8;
+    this.trackS = jump && respawn >= jump.lip - RAMP_LENGTH && respawn <= jump.gapEnd
+      ? jump.lip - RAMP_LENGTH - 10 : Math.max(10, respawn);
+    this.airborn = false;
+    const smp = track.sampleAtS(this.trackS);
     this.x = smp.pos.x;
     this.z = smp.pos.z;
     this.y = 0;
@@ -401,7 +405,7 @@ export class DriftPhysics {
       this.nitro = Math.min(100, this.nitro + 3.5 * dt);
     }
 
-    // Steering input: +1 = LEFT (CCW yaw), -1 = RIGHT (CW yaw) — silky smooth ramp!
+    // Steering input: +1 = LEFT (CCW yaw), -1 = RIGHT (CW yaw) â€” silky smooth ramp!
     const rawSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     this.steerSmooth = THREE.MathUtils.lerp(this.steerSmooth, rawSteer, Math.min(1, dt * 8.5));
 
@@ -417,7 +421,7 @@ export class DriftPhysics {
     const driftJustPressed = input.drift && !this.prevDriftPressed;
     this.prevDriftPressed = input.drift;
 
-    // Smooth subtle Mario Kart visual hop (purely on chassis mesh — ZERO camera bounce or shake!)
+    // Smooth subtle Mario Kart visual hop (purely on chassis mesh â€” ZERO camera bounce or shake!)
     if (driftJustPressed && !this.airborn && this.speed > 10 && this.hopTimer <= 0) {
       this.hopTimer = 0.13;
       events.onDriftHop?.();
@@ -456,7 +460,7 @@ export class DriftPhysics {
         const curved = Math.pow(normalized, 1.2);
         let driftArcRate = THREE.MathUtils.lerp(-0.10, 1.18, curved) * handling;
 
-        // Soft inside-wall anti-oversteer cushion: if you're already angled >16° deeper than the curve
+        // Soft inside-wall anti-oversteer cushion: if you're already angled >16Â° deeper than the curve
         // (or hugging the inside guardrail), softly feather the inward turn so the car glides along the curve!
         if (driftArcRate > 0) {
           const angleSoftener = 1 - THREE.MathUtils.smoothstep(overTurnIntoDrift, 0.24, 0.62) * 0.72;
@@ -468,7 +472,7 @@ export class DriftPhysics {
 
         turnRate = this.driftDir * driftArcRate;
 
-        // Expressive anime sideways tail-out pose (20° to 32°) with smooth entry
+        // Expressive anime sideways tail-out pose (20Â° to 32Â°) with smooth entry
         const targetSlip = this.driftDir * THREE.MathUtils.lerp(0.32, 0.54, normalized);
         this.slipAngle = THREE.MathUtils.lerp(this.slipAngle, targetSlip, Math.min(1, dt * 5.5));
 
@@ -554,7 +558,7 @@ export class DriftPhysics {
     if (this.speed < targetSpd) this.speed = Math.min(targetSpd, this.speed + accel * dt);
     else this.speed = Math.max(targetSpd, this.speed - (input.brake ? 42 : 12) * dt);
 
-    // Move smoothly along travelYaw (100% predictable — NEVER snaps sideways into walls!)
+    // Move smoothly along travelYaw (100% predictable â€” NEVER snaps sideways into walls!)
     this.vx = Math.sin(this.travelYaw) * this.speed;
     this.vz = Math.cos(this.travelYaw) * this.speed;
     this.x += this.vx * dt;
@@ -641,39 +645,32 @@ export class DriftPhysics {
       }
     }
 
-    // Ramp & Vertical Air Physics (+ Mario Kart Drift Hop visual arc!)
-    const gnd = track.getGroundHeight(this.trackS, this.lateral);
-    if (gnd.onRamp && this.y <= gnd.y + 0.4) {
-      this.y = gnd.y;
-      this.vy = Math.max(this.vy, this.speed * gnd.slopeY * 1.18);
-      this.airborn = false;
-      this.onRampLastFrame = true;
-    } else {
-      if (this.onRampLastFrame) {
-        this.vy = Math.max(this.vy, 11.2 + this.speed * 0.14);
+    // The broken span has a fixed landing. Boost changes the flight time, never the runout.
+    const jump = track.bridgeJump;
+    if (jump) {
+      const along = this.trackS - jump.lip;
+      const prevY = this.y;
+      this.y = jumpHeight(along);
+      if (prevS < jump.lip && along >= 0) {
         this.airborn = true;
-        this.onRampLastFrame = false;
+        // Guide the launch toward the landing, preserving the player's line and air steering.
+        const target = track.sampleAtS(jump.landing);
+        const lane = this.lateral * 0.75;
+        const aim = Math.atan2(target.pos.x + target.right.x * lane - this.x,
+          target.pos.z + target.right.z * lane - this.z);
+        this.travelYaw = wrapAngle(aim + THREE.MathUtils.clamp(wrapAngle(this.travelYaw - aim), -0.07, 0.07));
+        this.heading = wrapAngle(this.travelYaw + this.slipAngle);
         this.stuntMeter = Math.min(1, this.stuntMeter + 0.45);
         events.onRampLaunch?.();
       }
-      if (this.y > gnd.y || this.vy > 0) {
-        this.vy -= 26 * dt;
-        this.y += this.vy * dt;
-        this.airborn = true;
-        if (this.y <= gnd.y) {
-          const impact = Math.abs(this.vy);
-          this.y = gnd.y;
-          this.vy = 0;
-          this.airborn = false;
-          this.squash = THREE.MathUtils.clamp(impact / 13, 0.28, 1.0);
-          extraCargoJolt += (Math.random() - 0.5) * impact * 0.75;
-          events.onLand?.(impact);
-        }
-      } else {
-        this.y = gnd.y;
-        this.vy = 0;
+      if (this.airborn && this.trackS >= jump.landing) {
         this.airborn = false;
+        const impact = THREE.MathUtils.clamp(this.speed * 0.45, 8, 17);
+        this.squash = THREE.MathUtils.clamp(impact / 13, 0.28, 1);
+        extraCargoJolt += (Math.random() - 0.5) * impact * 0.75;
+        events.onLand?.(impact);
       }
+      this.vy = this.airborn || this.y > 0 ? (this.y - prevY) / Math.max(dt, 1e-5) : 0;
     }
 
     // Boost Pads
@@ -756,7 +753,7 @@ export class DriftPhysics {
       if (ds > 8.5 && (!track.closedLoop || track.totalLength - ds > 8.5)) continue;
       const dx = c.x - this.x;
       const dz = c.z - this.z;
-      if (dx * dx + dz * dz < 2.9 * 2.9) {
+      if (Math.abs(this.y + 1.05 - c.y) < 1.8 && dx * dx + dz * dz < 2.9 * 2.9) {
         track.collectCoin(c);
         this.coinStreak += 1;
         this.coinStreakTimer = 2.2;

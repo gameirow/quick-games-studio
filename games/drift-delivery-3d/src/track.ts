@@ -10,6 +10,7 @@
  */
 
 import * as THREE from 'three';
+import { makeBridgeJump, jumpHeight, RAMP_LENGTH, RAMP_HEIGHT } from './bridgeJump';
 import { DISTRICT_THEMES, getZoneAt, type DistrictId, type OrderDef } from './config';
 import { makeHoloChevronTexture, makeToonMat, makeTrafficConeTexture } from './toon';
 
@@ -53,14 +54,6 @@ export interface NitroPickup {
   alive: boolean;
   respawnTimer: number;
   instIdx: number;
-}
-
-export interface RampZone {
-  sStart: number;
-  sEnd: number;
-  height: number;
-  lateralOffset: number;
-  halfWidth: number;
 }
 
 export interface BoostPad {
@@ -342,7 +335,7 @@ export class TrackWorld {
   public readonly smashes: SmashProp[] = [];
   public readonly coins: TrackCoin[] = [];
   public readonly nitroPickups: NitroPickup[] = [];
-  public readonly ramps: RampZone[] = [];
+  public readonly bridgeJump: ReturnType<typeof makeBridgeJump>;
   public readonly boostPads: BoostPad[] = [];
 
   private chevronInst: THREE.InstancedMesh | null = null;
@@ -382,6 +375,7 @@ export class TrackWorld {
     this.finishS = this.closedLoop ? this.totalLength : Math.max(120, this.totalLength - 115);
 
     const stepCount = Math.max(160, Math.round(this.totalLength / 2.6));
+    this.bridgeJump = makeBridgeJump(order.bridgeJump, this.totalLength, stepCount);
     for (let i = 0; i <= stepCount; i++) {
       const t = i / stepCount;
       const u = this.closedLoop ? (i === stepCount ? 0 : t) : t;
@@ -509,6 +503,7 @@ export class TrackWorld {
     };
 
     for (let i = 0; i < n - 1; i++) {
+      if (this.bridgeJump && i >= this.bridgeJump.start && i < this.bridgeJump.end) continue;
       const side = sideMask[i];
       if (side === 0 || sideMask[i + 1] !== side) continue;
 
@@ -574,6 +569,7 @@ export class TrackWorld {
     const roadNorms = new Float32Array(n * 2 * 3);
     const roadUvs = new Float32Array(n * 2 * 2);
     const roadIdx: number[] = [];
+    const jump = this.bridgeJump;
 
     for (let i = 0; i < n; i++) {
       const smp = this.samples[i];
@@ -592,7 +588,7 @@ export class TrackWorld {
       roadUvs[i * 4 + 2] = 1;
       roadUvs[i * 4 + 3] = v;
 
-      if (i < n - 1) {
+      if (i < n - 1 && !(jump && i >= jump.start && i < jump.end)) {
         const a = i * 2;
         roadIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
@@ -632,7 +628,7 @@ export class TrackWorld {
         swVerts[i * 6 + 5] = smp.pos.z + smp.right.z * side * outer;
         swNorms[i * 6 + 1] = 1;
         swNorms[i * 6 + 4] = 1;
-        if (i < n - 1) {
+        if (i < n - 1 && !(jump && i >= jump.start && i < jump.end)) {
           const a = i * 2;
           if (side > 0) swIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
           else swIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -666,6 +662,7 @@ export class TrackWorld {
       const zone = getZoneAt(order, s0.t);
 
       if (zone === 'bridge') {
+        if (jump && i >= jump.start && i < jump.end) continue;
         const deck = new THREE.BoxGeometry(hw * 2 + 4.4, 1.1, segLen);
         deck.rotateY(yaw);
         deck.translate(midX, -0.62, midZ);
@@ -788,6 +785,7 @@ export class TrackWorld {
     let lastChevS = -20;
 
     for (let i = 0; i < this.samples.length - 1; i += 2) {
+      if (this.bridgeJump && i >= this.bridgeJump.start && i < this.bridgeJump.end) continue;
       const s0 = this.samples[i];
       const s1 = this.samples[Math.min(this.samples.length - 1, i + 2)];
       const segLen = s0.pos.distanceTo(s1.pos);
@@ -928,6 +926,7 @@ export class TrackWorld {
     for (let s = 20; s < this.totalLength - 20; s += 26) {
       const smp = this.sampleAtS(s);
       if (getZoneAt(order, smp.t) !== 'bridge') continue;
+      if (this.bridgeJump && s >= this.bridgeJump.lip - 1 && s <= this.bridgeJump.gapEnd + 1) continue;
       const roadYaw = Math.atan2(smp.tangent.x, smp.tangent.z);
       const span = this.halfWidth + 1.4;
 
@@ -1998,12 +1997,12 @@ export class TrackWorld {
     const rampGeos: THREE.BufferGeometry[] = [];
     const lipGeos: THREE.BufferGeometry[] = [];
 
-    for (const frac of order.ramps) {
-      const sCenter = frac * this.finishS;
-      const smp = this.sampleAtS(sCenter);
-      const len = 7.8;
-      const w = 5.0;
-      const h = 1.85;
+    const jump = this.bridgeJump;
+    if (jump) {
+      const len = RAMP_LENGTH;
+      const w = 2 * this.halfWidth;
+      const h = RAMP_HEIGHT;
+      const smp = this.sampleAtS(jump.lip - len / 2);
       const yaw = Math.atan2(smp.tangent.x, smp.tangent.z);
 
       const shape = new THREE.Shape();
@@ -2017,20 +2016,49 @@ export class TrackWorld {
       wedgeGeo.translate(smp.pos.x, smp.pos.y, smp.pos.z);
       rampGeos.push(wedgeGeo);
 
-      const lipGeo = new THREE.BoxGeometry(w * 0.78, 0.14, 1.15);
+      const lipGeo = new THREE.BoxGeometry(w - 0.4, 0.14, 0.65);
       lipGeo.rotateX(-Math.atan2(h, len));
       lipGeo.translate(0, h - 0.15, len * 0.36);
       lipGeo.rotateY(yaw);
       lipGeo.translate(smp.pos.x, smp.pos.y, smp.pos.z);
       lipGeos.push(lipGeo);
 
-      this.ramps.push({
-        sStart: sCenter - len * 0.5,
-        sEnd: sCenter + len * 0.5,
-        height: h,
-        lateralOffset: 0,
-        halfWidth: w * 0.55,
-      });
+      // Repeat the arrows across the pad so every lane reads as a launch lane.
+      for (const column of [-1, 0, 1]) {
+        for (const side of [-1, 1]) {
+          for (const z of [-2.4, 0.3]) {
+            const arrow = new THREE.BoxGeometry(0.44, 0.08, 2.25);
+            arrow.rotateY(-side * 0.97);
+            arrow.translate(column * w / 3 + side * 0.9, 0.07, 0);
+            arrow.rotateX(-Math.atan2(h, len));
+            arrow.translate(0, h * (0.5 + z / len), z);
+            arrow.rotateY(yaw);
+            arrow.translate(smp.pos.x, 0, smp.pos.z);
+            lipGeos.push(arrow);
+          }
+        }
+      }
+      // Uneven snapped steel stringers protrude from both exposed deck faces.
+      for (const dir of [-1, 1]) {
+        const edge = this.sampleAtS(dir > 0 ? jump.lip : jump.gapEnd);
+        for (let i = -7; i <= 7; i++) {
+          const length = 1.1 + ((i + 7) * 7 % 5) * 0.34;
+          const girder = new THREE.BoxGeometry(0.27, 0.35, length);
+          girder.translate(0, 0, dir * length * 0.4);
+          girder.rotateX(dir * (0.32 + Math.abs(i) * 0.12));
+          girder.translate(i * w / 15, -0.5, 0);
+          girder.rotateY(Math.atan2(edge.tangent.x, edge.tangent.z));
+          girder.translate(edge.pos.x, 0, edge.pos.z);
+          rampGeos.push(girder);
+        }
+      }
+      for (const s of [jump.gapEnd + 0.4, jump.landing - 1, jump.landing]) {
+        const mark = this.sampleAtS(s);
+        const line = new THREE.BoxGeometry(w, 0.06, 0.38);
+        line.rotateY(Math.atan2(mark.tangent.x, mark.tangent.z));
+        line.translate(mark.pos.x, 0.04, mark.pos.z);
+        lipGeos.push(line);
+      }
     }
 
     if (rampGeos.length > 0) {
@@ -2257,12 +2285,21 @@ export class TrackWorld {
 
     // 2. Shaded 3D Gold Coin Arcs (1 SINGLE InstancedMesh!)
     let coinId = 0;
+    const jump = this.bridgeJump;
+    if (jump) {
+      for (let cs = jump.lip - 20; cs <= jump.landing; cs += 4) {
+        const { x, z } = this.sampleAtS(cs).pos;
+        const y = 1.05 + jumpHeight(cs - jump.lip);
+        this.coins.push({ id: coinId, x, y, z, s: cs, alive: true, instIdx: coinId++ });
+      }
+    }
     for (let s = 38; s < this.finishS - 28; s += 48) {
       const smp = this.sampleAtS(s);
       const apexSide = Math.abs(smp.curvature) > 0.006 ? Math.sign(smp.curvature) * 0.46 : (rng() - 0.5) * 0.7;
       for (let k = 0; k < 5; k++) {
         const cs = s + k * 4.5;
         if (cs >= this.finishS - 18) break;
+        if (jump && cs >= jump.lip - 25 && cs <= jump.landing + 3) continue;
         const csmp = this.sampleAtS(cs);
         const lat = apexSide * (this.halfWidth - 2.2);
         const cx = csmp.pos.x + csmp.right.x * lat;
@@ -2296,6 +2333,7 @@ export class TrackWorld {
 
     for (let s = 42; s < this.finishS - 24; s += spacing) {
       const smp = this.sampleAtS(s);
+      if (jump && s > jump.lip - 22 && s < jump.landing + 20) continue;
       const count = order.isSmashRush ? 3 : rng() < 0.5 ? 2 : 1;
       for (let c = 0; c < count; c++) {
         const side = rng() < 0.5 ? -1 : 1;
@@ -2604,16 +2642,6 @@ export class TrackWorld {
     const rdz = z - smp.pos.z;
     const lateral = rdx * smp.right.x + rdz * smp.right.z;
     return { sample: smp, lateral, distSq: rdx * rdx + rdz * rdz };
-  }
-
-  public getGroundHeight(s: number, lateral: number): { y: number; slopeY: number; onRamp: boolean } {
-    for (const r of this.ramps) {
-      if (s >= r.sStart && s <= r.sEnd && Math.abs(lateral - r.lateralOffset) <= r.halfWidth) {
-        const u = (s - r.sStart) / (r.sEnd - r.sStart);
-        return { y: u * r.height, slopeY: r.height / (r.sEnd - r.sStart), onRamp: true };
-      }
-    }
-    return { y: 0, slopeY: 0, onRamp: false };
   }
 
   public update(dt: number, elapsed: number, camX: number, camZ: number): void {

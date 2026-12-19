@@ -1,7 +1,7 @@
 /**
  * Headless test drive: runs the real game physics on every circuit with an autopilot that drives
  * like a decent player (drifts into bends, straightens out on the exit), and reports where it hits
- * the walls. No traffic, ramps or pickups: this only tests whether the corners can be driven.
+ * the walls. Includes bridge jumps. No traffic or pickups.
  *
  *   node scripts/drive_test.mjs              assist on (the game's default)
  *   node scripts/drive_test.mjs --no-assist  the car's own steering only
@@ -9,7 +9,8 @@
  *   node scripts/drive_test.mjs --sloppy     a careless driver who swerves side to side
  */
 import * as THREE from 'three';
-import { CARGOS, ORDERS, VEHICLES, type OrderDef } from '../src/config';
+import { makeBridgeJump } from '../src/bridgeJump';
+import { CARGOS, ORDERS, VEHICLES, getZoneAt, type OrderDef } from '../src/config';
 import { DriftPhysics, type InputState } from '../src/physics';
 import type { TrackWorld } from '../src/track';
 
@@ -94,7 +95,7 @@ function buildTrack(order: OrderDef): TrackWorld {
     samples,
     sampleAtS,
     project,
-    getGroundHeight: () => ({ y: 0, slopeY: 0, onRamp: false }),
+    bridgeJump: makeBridgeJump(order.bridgeJump, totalLength, stepCount),
     boostPads: [],
     nitroPickups: [],
     coins: [],
@@ -119,9 +120,55 @@ const sloppy = process.argv.includes('--sloppy');
 const cargoArg = process.argv.find((a) => a.startsWith('--cargo='))?.slice(8) as keyof typeof CARGOS | undefined;
 const vehicle = VEHICLES[0];
 const upgrades = { engine: 0, tires: 0, straps: 0, armor: 0 };
+// Check each jump independently of the autopilot, across the whole pad.
+function checkBridge(order: OrderDef, track: TrackWorld) {
+  const jump = track.bridgeJump;
+  if (!jump) return;
+  const check = (ok: boolean, what: string) => {
+    if (!ok) throw new Error(order.name + ': ' + what);
+  };
+  const lip = track.sampleAtS(jump.lip);
+  for (let s = jump.lip - 10; s <= jump.landing + 30; s += 1) {
+    const sample = track.sampleAtS(s);
+    if (s <= jump.gapEnd) check(getZoneAt(order, sample.t) === 'bridge', 'gap outside bridge');
+    check(lip.tangent.angleTo(sample.tangent) < Math.PI / 9, 'bend in landing zone');
+  }
+  for (const mode of ['brake', 'cruise', 'nitro', 'gold']) {
+    for (const side of [-1, 0, 1]) {
+      const p = new DriftPhysics();
+      const car = mode === 'gold' ? VEHICLES[VEHICLES.length - 1] : vehicle;
+      const levels = { ...upgrades, engine: mode === 'gold' ? 8 : 0 };
+      const cargo = CARGOS[order.cargoId];
+      p.reset(track, car, cargo, levels);
+      const start = track.sampleAtS(jump.lip - 12);
+      p.trackS = start.s;
+      p.x = start.pos.x + side * start.right.x * 5;
+      p.z = start.pos.z + side * start.right.z * 5;
+      p.travelYaw = p.heading = Math.atan2(start.tangent.x, start.tangent.z);
+      const input = { left: false, right: false, drift: false, nitro: mode === 'nitro', brake: mode === 'brake' };
+      p.speed = input.brake ? 9 : input.nitro ? 46 : 30;
+      if (mode === 'gold') {
+        p.boostTimer = 1.95;
+        p.boostStrength = (13.5 + 8 * 1.4) * 1.38;
+        p.speed = car.topSpeed * 1.4 + p.boostStrength;
+      }
+      let launches = 0, lands = 0;
+      const events = { onRampLaunch: () => launches++, onLand: () => lands++ };
+      for (let f = 0; f < 480 && p.trackS < jump.landing + 8; f++) {
+        p.step(1/60, input, track, noTraffic as never, car, cargo, levels, order, events);
+        if (p.trackS > jump.lip && p.trackS < jump.gapEnd) check(p.y > 1, mode + ' missed gap');
+        check(Math.abs(p.lateral) < track.halfWidth - 1.76, mode + ' rail contact');
+      }
+      check(p.trackS >= jump.landing && p.y === 0 && launches === 1 && launches === lands,
+        mode + ' did not cross cleanly');
+    }
+  }
+}
+
 const rows = [];
 for (const order of ORDERS) {
   const track = buildTrack(order);
+  checkBridge(order, track);
   const cargo = CARGOS[cargoArg ?? order.cargoId];
   const p = new DriftPhysics();
   p.reset(track, vehicle, cargo, upgrades);
@@ -139,9 +186,12 @@ for (const order of ORDERS) {
   let frames = 0;
   let slowest = 99;
   let assistFrames = 0;
+  let launches = 0, landings = 0;
   let boxesLost = 0;
   const boxDropsAt: string[] = [];
   const events = {
+    onRampLaunch: () => launches++,
+    onLand: () => landings++,
     onBoxDropped: () => {
       boxesLost++;
       boxDropsAt.push(`${Math.round((travelled / track.totalLength) * 100)}%${p.cornerAssist > 0 ? '(assist)' : ''}`);
@@ -199,6 +249,7 @@ for (const order of ORDERS) {
   rows.push({
     map: `${order.id} ${order.name}`,
     finished: p.finished || travelled >= track.totalLength ? 'yes' : p.truckExploded ? 'WRECKED' : p.cargoSpilled ? 'SPILLED' : 'no',
+    jumps: launches + '/' + landings,
     'lap s': Math.round(time),
     'wall hits': hits.length,
     'hits at (% of lap)': hits.join(' '),
@@ -211,5 +262,5 @@ for (const order of ORDERS) {
     'slowest m/s': +slowest.toFixed(1),
   });
 }
-console.log(`Corner assist: ${assist ? 'ON' : 'OFF'}${sloppy ? ' · SLOPPY driver' : ''} · ${vehicle.name}, no upgrades, no traffic`);
+console.log(`Corner assist: ${assist ? 'ON' : 'OFF'}${sloppy ? ' Â· SLOPPY driver' : ''} Â· ${vehicle.name}, no upgrades, no traffic`);
 console.table(rows);

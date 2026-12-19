@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { jumpHeight, RAMP_LENGTH } from './bridgeJump';
 import { getZoneAt, type OrderDef } from './config';
 import type { TrackWorld } from './track';
 import { instantiateStylizedVehicle, loadVehicleTemplate } from './vehicleModels';
@@ -404,10 +405,16 @@ export class TrafficSystem {
           this.hideInst(this.shadowInst, c.instIdx);
           continue;
         }
-        c.mesh.position.set(c.x, 0.02, c.z);
+        const jump = this.track.bridgeJump;
+        const elevation = jump ? jumpHeight(c.s - jump.lip) : 0;
+        c.mesh.position.set(c.x, 0.02 + elevation, c.z);
         c.mesh.rotation.y = c.yaw;
         for (const w of c.wheels) w.rotation.x += c.speed * dt * 2.2;
 
+        if (jump && c.s >= jump.lip && c.s <= jump.gapEnd) {
+          this.hideInst(this.shadowInst, c.instIdx);
+          continue;
+        }
         this.dummy.position.set(c.x, 0.05, c.z);
         this.dummy.rotation.set(0, c.yaw, 0);
         this.dummy.scale.set(0.84, 1, 1.32);
@@ -523,6 +530,9 @@ export class TrafficSystem {
     if (py < 1.9) {
       for (const c of this.cars) {
         if (!c.active || !c.modelLoaded) continue;
+        // A mandatory launch needs a clear takeoff and a short recovery after touchdown.
+        const jump = this.track.bridgeJump;
+        if (jump && c.s >= jump.lip - RAMP_LENGTH - 3 && c.s <= jump.landing + 12) continue;
         const dx = px - c.x;
         const dz = pz - c.z;
         const distSq = dx * dx + dz * dz;
