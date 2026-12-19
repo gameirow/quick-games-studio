@@ -389,7 +389,6 @@ export function ambience(on: boolean) {
     if (i === 0) note('bass', calmNext, root - 5, 0.55 * vol, true);
     if (i === 4 && bar % 2 === 0) note('chime', calmNext, root + 12, 0.12, true);
     if (night && calmStep % 32 === 6) note('cricket', calmNext, 0, 0.4, true);
-    if (p === 'bay' && calmStep % 48 === 10) note('wind', calmNext, 0, 0.5, true);
     calmNext += eighth; calmStep++;
   }
 }

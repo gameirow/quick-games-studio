@@ -30,7 +30,7 @@ export function portraits(renderer: THREE.WebGLRenderer, src: RigSource[]): Reco
 /** Everything drawn over the field. */
 export class Hud {
   onAgain: () => void = () => {}; onShop: () => void = () => {}; onPlace: (id: string) => void = () => {};
-  onPause: () => void = () => {}; onResume: () => void = () => {}; onRestart: () => void = () => {};
+  onPause: () => void = () => {}; onResume: () => void = () => {}; onRestart: () => void = () => {}; onPauseShop: () => void = () => {};
   onToggleSfx: () => void = () => {}; onToggleMus: () => void = () => {};
   private face: Record<Kind, string>; private shown: Record<string, string> = {};
   /** Portraits of animals that loaded later. */ addFaces(f: Partial<Record<Kind, string>>): void { Object.assign(this.face, f); }
@@ -47,6 +47,8 @@ export class Hud {
     $('pMus').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleMus(); });
     $('pResume').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onResume(); });
     $('pRestart').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onRestart(); });
+    $('pShop').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onPauseShop(); });
+    $('pauseMaps').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled) return; b.blur(); this.onPlace(b.dataset.id!); });
   }
   /** Syncs the HUD corner icons and Pause modal labels with saved audio toggles. */
   audioState(sound: boolean, music: boolean): void {
@@ -78,6 +80,11 @@ export class Hud {
       : '';
     if (this.shown.placeProg !== progHtml) { $('placeProg').innerHTML = this.shown.placeProg = progHtml; $('placeProg').style.display = progHtml ? 'block' : 'none'; }
     this.fit();
+  }
+  /** The pause menu's map row: open places only, the current one ringed. */
+  pauseMaps(chips: { id: string; label: string; here: boolean; locked: boolean }[], busy: string): void {
+    const html = chips.map((c) => `<button data-id="${c.id}" class="${c.id}${c.here ? ' here' : ''}${c.locked ? ' locked' : ''}"${busy || c.locked ? ' disabled' : ''}>${busy === c.id ? 'Loading…' : c.label}</button>`).join('');
+    if (this.shown.pauseMaps !== html) $('pauseMaps').innerHTML = this.shown.pauseMaps = html;
   }
   nudgePlace(): void { $('placeNote').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 250 }); }
   cash(n: number): void { this.text('cash', money(n)); }

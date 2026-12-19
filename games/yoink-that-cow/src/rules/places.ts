@@ -12,7 +12,10 @@ export const SHORT: Record<PlaceId, string> = { farm: 'Day', night: 'Night', bay
 /** All eight places are built and playable. */
 const BUILT: PlaceId[] = ['farm', 'night', 'bay', 'moon', 'savanna', 'dino', 'city', 'swamp'];
 export const playable = (): PlaceId[] => PLACE_IDS.filter((p) => BUILT.includes(p));
-export const isOpen = (id: PlaceId, caught: number): boolean => caught >= OPEN[id];
+let everyOpen = false;
+/** Play-test links only: every place open whatever has been caught. */
+export const openEvery = (): void => { everyOpen = true; };
+export const isOpen = (id: PlaceId, caught: number): boolean => everyOpen || caught >= OPEN[id];
 /** Places that opened with this round. */
 export const opened = (before: number, after: number): PlaceId[] => playable().filter((p) => OPEN[p] > before && OPEN[p] <= after);
 

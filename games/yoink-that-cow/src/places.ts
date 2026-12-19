@@ -13,7 +13,7 @@ export function placePicker(game: Game, land: Field, hud: Hud, need: (k: Kind[])
     const chips = picks(s.place, s.caught, s.best).map((p) => ({ ...p, label: `${p.locked ? '🔒' : ICON[p.id]} ${SHORT[p.id]}` }));
     const nextId = playable().find((id) => !isOpen(id, s.caught));
     const nextUnlock = nextId ? { label: `${ICON[nextId]} ${NAME[nextId]}`, have: s.caught, need: OPEN[nextId] } : null;
-    hud.placeChips(chips, busy, fail || why || news, nextUnlock);
+    hud.placeChips(chips, busy, fail || why || news, nextUnlock); hud.pauseMaps(chips, busy);
   };
   const go = async (id: PlaceId): Promise<boolean> => {
     if (busy || !isOpen(id, s.caught)) return false; busy = id; fail = why = ''; show();

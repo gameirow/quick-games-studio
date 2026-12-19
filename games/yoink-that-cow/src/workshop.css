@@ -37,15 +37,15 @@
 .progBar{height:.42em;border-radius:.3em;background:#dfc89d;overflow:hidden;border:.08em solid #b89158}
 .progBar i{display:block;height:100%;background:linear-gradient(90deg,#f2b824,#5db834)}
 
-#placeRow{display:flex;gap:.35em;justify-content:center;flex-wrap:wrap;margin-top:.55em}
-#placeRow button{position:relative;font:inherit;font-size:.8em;color:#fff;border:0;border-radius:2em;padding:.3em .72em;cursor:pointer;opacity:.82;background:linear-gradient(#f2c23a,#d99a14);box-shadow:0 .15em 0 #8a5c06;text-shadow:0 .07em 0 #8a5c06}
-#placeRow .night{background:linear-gradient(#4a5fb8,#2c3c86);box-shadow:0 .15em 0 #18225a;text-shadow:0 .07em 0 #18225a}
-#placeRow .bay{background:linear-gradient(#5ec8ea,#2486b5);box-shadow:0 .15em 0 #124b6b;text-shadow:0 .07em 0 #124b6b}
-#placeRow .moon{background:linear-gradient(#9a8cd8,#5d4fa6);box-shadow:0 .15em 0 #2f2566;text-shadow:0 .07em 0 #2f2566}
-#placeRow .savanna{background:linear-gradient(#eb9c38,#be6818);box-shadow:0 .15em 0 #6e3a0a;text-shadow:0 .07em 0 #6e3a0a}
-#placeRow .dino{background:linear-gradient(#58b84c,#2f7e2a);box-shadow:0 .15em 0 #1b4d18;text-shadow:0 .07em 0 #1b4d18}
-#placeRow .city{background:linear-gradient(#e07058,#b44632);box-shadow:0 .15em 0 #6b2418;text-shadow:0 .07em 0 #6b2418}
-#placeRow .swamp{background:linear-gradient(#7e5ca8,#4d3272);box-shadow:0 .15em 0 #281840;text-shadow:0 .07em 0 #281840}
-#placeRow .here{opacity:1;outline:.14em solid #fff;outline-offset:.08em}#placeRow .locked{filter:grayscale(.85) brightness(.8)}#placeRow button:disabled{cursor:wait}#placeRow button:active{transform:translateY(.1em)}
-#placeRow .dot::after{content:'';position:absolute;top:-.25em;right:-.25em;width:.7em;height:.7em;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 .12em #fff}
+#placeRow,#pauseSheet #pauseMaps{display:flex;gap:.35em;justify-content:center;flex-wrap:wrap;margin-top:.55em}
+#placeRow button,#pauseSheet #pauseMaps button{position:relative;font:inherit;font-size:.8em;color:#fff;border:0;border-radius:2em;padding:.3em .72em;cursor:pointer;opacity:.82;background:linear-gradient(#f2c23a,#d99a14);box-shadow:0 .15em 0 #8a5c06;text-shadow:0 .07em 0 #8a5c06}
+#placeRow .night,#pauseSheet #pauseMaps .night{background:linear-gradient(#4a5fb8,#2c3c86);box-shadow:0 .15em 0 #18225a;text-shadow:0 .07em 0 #18225a}
+#placeRow .bay,#pauseSheet #pauseMaps .bay{background:linear-gradient(#5ec8ea,#2486b5);box-shadow:0 .15em 0 #124b6b;text-shadow:0 .07em 0 #124b6b}
+#placeRow .moon,#pauseSheet #pauseMaps .moon{background:linear-gradient(#9a8cd8,#5d4fa6);box-shadow:0 .15em 0 #2f2566;text-shadow:0 .07em 0 #2f2566}
+#placeRow .savanna,#pauseSheet #pauseMaps .savanna{background:linear-gradient(#eb9c38,#be6818);box-shadow:0 .15em 0 #6e3a0a;text-shadow:0 .07em 0 #6e3a0a}
+#placeRow .dino,#pauseSheet #pauseMaps .dino{background:linear-gradient(#58b84c,#2f7e2a);box-shadow:0 .15em 0 #1b4d18;text-shadow:0 .07em 0 #1b4d18}
+#placeRow .city,#pauseSheet #pauseMaps .city{background:linear-gradient(#e07058,#b44632);box-shadow:0 .15em 0 #6b2418;text-shadow:0 .07em 0 #6b2418}
+#placeRow .swamp,#pauseSheet #pauseMaps .swamp{background:linear-gradient(#7e5ca8,#4d3272);box-shadow:0 .15em 0 #281840;text-shadow:0 .07em 0 #281840}
+#placeRow .here,#pauseSheet #pauseMaps .here{opacity:1;outline:.14em solid #fff;outline-offset:.08em}#placeRow .locked,#pauseSheet #pauseMaps .locked{filter:grayscale(.85) brightness(.8)}#placeRow button:disabled,#pauseSheet #pauseMaps button:disabled{cursor:wait}#placeRow button:active,#pauseSheet #pauseMaps button:active{transform:translateY(.1em)}
+#placeRow .dot::after,#pauseSheet #pauseMaps .dot::after{content:'';position:absolute;top:-.25em;right:-.25em;width:.7em;height:.7em;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 .12em #fff}
 #placeNote{min-height:1.2em;margin-top:.5em;font-size:.8em;text-align:center;color:#fff;text-shadow:0 .08em .2em #0008}

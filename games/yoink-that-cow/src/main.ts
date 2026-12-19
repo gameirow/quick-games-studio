@@ -11,7 +11,7 @@ import { PickupsView } from './pickups3d.ts';
 import { Puffs } from './puffs.ts';
 import { Quality } from './quality.ts';
 import { KINDS, alienRig, loadRig, type Kind } from './rig.ts';
-import { isOpen, kinds, playable, type PlaceId } from './rules/places.ts';
+import { isOpen, kinds, openEvery, playable, type PlaceId } from './rules/places.ts';
 import { Game } from './round.ts';
 import { ambience, heard, music, mute, setSfx, unlock } from './sound.ts';
 import { QUALITY, VIEW } from './tuning.ts';
@@ -48,6 +48,8 @@ async function start(): Promise<void> {
     () => { land.thin(QUALITY.grass); land.low(); return true; },
   ]);
   const aim = new Aim(canvas, camera, unlock), game = new Game({ src, scene, camera, aim, gun, hud, puffs: new Puffs(scene), land, picks });
+  // ?playtest on the test site or this computer (never a portal): every place open and money for every gun
+  if (new URLSearchParams(location.search).has('playtest') && /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) { openEvery(); if (game.save.coins < 100000) { game.save.coins = 100000; store(game.save); } }
   const shop = new Workshop(game.save), places = placePicker(game, land, hud, need);
   setTimeout(() => { for (const id of playable()) if (isOpen(id, game.save.caught)) need(kinds(id)).catch(() => {}); }, 4000);
   let userPaused = false;
@@ -62,6 +64,7 @@ async function start(): Promise<void> {
   hud.onPause = () => setUserPause(!userPaused);
   hud.onResume = () => setUserPause(false);
   hud.onRestart = () => { setUserPause(false); game.restart(); };
+  hud.onPauseShop = () => { setUserPause(false); shop.open(); };
   hud.onToggleSfx = () => { unlock(); game.save.sound = !game.save.sound; store(game.save); syncAudio(); };
   hud.onToggleMus = () => { unlock(); game.save.music = !game.save.music; store(game.save); syncAudio(); };
   addEventListener('keydown', (e) => {
@@ -69,9 +72,9 @@ async function start(): Promise<void> {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (shop.isOpen || game.rules.state === 'over') return; e.preventDefault(); setUserPause(!userPaused); }
     else if (e.code === 'Space' && userPaused) { e.preventDefault(); setUserPause(false); }
   });
-  game.onShop = () => { setUserPause(false); shop.open(); }; game.onRestart = () => { setUserPause(false); shop.close(); }; shop.onPlay = () => game.again(); let time = 0, frames = 0, last = performance.now(), manual = false, was = game.rules.state;
+  game.onShop = () => { setUserPause(false); shop.open(); }; game.onRestart = () => { setUserPause(false); shop.close(); }; shop.onPlay = () => { if (game.rules.state === 'over') game.again(); else game.restart(); }; let time = 0, frames = 0, last = performance.now(), manual = false, was = game.rules.state;
   const draw = () => { renderer.shadowMap.needsUpdate = frames++ % 2 === 0; renderer.render(scene, camera); }; // shadows every second frame: nobody sees it, and it saves a millisecond
-  const tick = (dt: number) => { time += dt; land.update(time); game.update(dt); };
+  const tick = (dt: number) => { time += dt; land.update(time); if (!shop.isOpen) game.update(dt); }; // the field waits behind the workshop: no unseen animals digging and hissing
   /** The portal hears when play starts and stops: the results card is a pause, Play again starts again. */
   const signal = () => { const s = game.rules.state; if (s === was) return; if (s === 'over') portalSdk.gameplayStop(); else if (was === 'over') portalSdk.gameplayStart(); was = s; };
   // a hidden tab draws no frames, and one frame never counts for more than 0.05 s: coming back costs the player nothing
