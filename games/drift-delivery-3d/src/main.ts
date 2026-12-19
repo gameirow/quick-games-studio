@@ -461,6 +461,7 @@ let doubledThisRun = false;
 let lastSummary: RunSummary | null = null;
 let finishSummaryTimer = -1;
 let spillSummaryTimer = -1;
+let lastOvertakePopupAt = -1e9;
 let midgameRunsSinceAd = 0;
 
 // Progressive / Gradual Non-Blocking In-Drive Instruction Cue State (0 = inactive, 1..4 = active steps)
@@ -520,28 +521,28 @@ function stepGradualTutorial(dt: number): void {
       total: 4,
       keys: [{ label: 'A' }, { label: 'D' }],
       title: 'Steer & Keep Your Boxes',
-      desc: 'Crashes knock boxes off the truck. Get them to the finish!',
+      desc: 'Crashes knock boxes off.',
     },
     2: {
       step: 2,
       total: 4,
       keys: [{ label: 'SPACE', tone: 'accent' }, { label: 'A/D' }],
       title: 'Drift Big Curves',
-      desc: 'Hold SPACE + turn into wide corners. Release for a Turbo snap!',
+      desc: 'Hold SPACE through a corner, release to boost.',
     },
     3: {
       step: 3,
       total: 4,
       keys: [{ label: '◀', tone: 'cyan' }, { label: '▶', tone: 'cyan' }],
-      title: 'Mario Kart Counter-Steer',
-      desc: 'Steer opposite mid-drift to widen out & keep charging Gold Turbo.',
+      title: 'Counter-Steer',
+      desc: 'Steer the other way to widen the drift.',
     },
     4: {
       step: 4,
       total: 4,
       keys: [{ label: 'SHIFT', tone: 'cyan' }],
-      title: 'Nitro & Garage Upgrades',
-      desc: 'Hold SHIFT for Nitro. Spend coins on paint, 3D parts & trucks in Garage.',
+      title: 'Nitro',
+      desc: 'Hold SHIFT.',
     },
   };
 
@@ -687,7 +688,7 @@ function beginActiveDrive(): void {
     traffic.enableModelLoading();
   }
   ui.setMinimapTrack(activeOrder, track.samples);
-  ui.showGameplay(activeOrder, save);
+  ui.showGameplay(activeOrder);
   // New players get a plain "what am I doing?" card before the truck moves.
   if (!clipMode && save.runsCompleted < 2) {
     mode = 'paused';
@@ -721,9 +722,6 @@ function startOrder(orderId: number): void {
   audio.playClick();
   loadOrderWorld(safeId);
   beginActiveDrive();
-  if (!clipMode && !briefOpen && !activeOrder.isEndless) {
-    ui.showToast(`📦 Get all ${getCargoDef().pieces} boxes to the 🏁 finish!`);
-  }
 }
 
 function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
@@ -964,7 +962,7 @@ const ui = new GameUI(
         mode = 'playing';
         audio.setFocus('play');
         portalSdk.gameplayStart();
-        ui.showGameplay(activeOrder, save);
+        ui.showGameplay(activeOrder);
         ui.showToast('🛠️ REPAIRED & CARGO RESTORED!');
       });
     },
@@ -1239,33 +1237,22 @@ const physEvents = {
   },
   onDriftTierUp: (tier: 1 | 2 | 3) => {
     audio.playDriftTier(tier);
-    const p = projectToScreen(physics.x, physics.y + 3.4, physics.z);
-    if (tier === 3) ui.spawnPopup('⚡ GOLD READY!', p.x, p.y, '#ffe45c');
-    else if (tier === 2) ui.spawnPopup('🔥 ORANGE!', p.x, p.y, '#ff9c38');
   },
   onTurboRelease: (tier: 1 | 2 | 3) => {
     audio.playTurboRelease(tier);
     juice.addShake(0.24 + tier * 0.14);
-    const p = projectToScreen(physics.x, physics.y + 3.2, physics.z);
-    ui.spawnPopup(tier === 3 ? '⚡ GOLD SNAP!!' : tier === 2 ? '🔥 TURBO!' : '💨 BOOST!', p.x, p.y, '#ffe45c');
   },
   onNitroPickup: (np: { x: number; y: number; z: number }) => {
     audio.playNitroPickup();
     juice.addShake(0.28);
     vfx.emitNitroPickup(np.x, np.y, np.z);
-    const p = projectToScreen(np.x, np.y + 1.2, np.z);
-    ui.spawnPopup('⚡ +NITRO CANISTER!', p.x, p.y, '#36e8ff');
   },
   onBoostPad: () => {
     audio.playBoostPad();
     juice.addShake(0.32);
-    const p = projectToScreen(physics.x, physics.y + 3.0, physics.z);
-    ui.spawnPopup('⚡ SPEED PAD!', p.x, p.y, '#60e8ff');
   },
   onRampLaunch: () => {
     audio.playRampLaunch();
-    const p = projectToScreen(physics.x, physics.y + 3.3, physics.z);
-    ui.spawnPopup('🚀 BIG AIR! ×3', p.x, p.y, '#36e8ff');
   },
   onLand: (impact: number) => {
     audio.playLand(impact);
@@ -1275,14 +1262,14 @@ const physEvents = {
     audio.playSmash(combo, prop.kind);
     juice.addShake(0.08);
     vfx.emitSmashBurst(prop.x, 0.2, prop.z, prop.kind, physics.vx, physics.vz);
-    const p = projectToScreen(prop.x, 2.3, prop.z);
-    ui.spawnPopup(combo >= 3 ? `💥 ×${combo} +$${cash}` : `+$${cash}`, p.x, p.y, '#ffbe55');
+    if (combo === 3 || (combo > 3 && combo % 5 === 0)) {
+      const p = projectToScreen(prop.x, 2.3, prop.z);
+      ui.spawnPopup(`SMASH ×${combo} +$${cash}`, p.x, p.y, '#ffbe55');
+    }
   },
   onCoin: (x: number, y: number, z: number, streak: number) => {
     audio.playCoin(streak);
     vfx.emitCoinPop(x, y, z);
-    const p = projectToScreen(x, y + 1.2, z);
-    ui.spawnPopup(`+${6 + Math.min(14, streak)}`, p.x, p.y, '#ffe45c');
   },
   onWallScrape: (x: number, y: number, z: number, intensity: number) => {
     audio.playWallScrape(intensity);
@@ -1296,8 +1283,12 @@ const physEvents = {
     const sideDot = (x - physics.x) * rx + (z - physics.z) * rz;
     const pan = THREE.MathUtils.clamp(sideDot / 5.5, -0.85, 0.85);
     audio.playTrafficPassBy(pan, true);
-    const p = projectToScreen(x, y + 1.6, z);
-    ui.spawnPopup(`⚡ OVERTAKE! +$${bonus}`, p.x, p.y, '#b8ff3b');
+    const now = performance.now();
+    if (now - lastOvertakePopupAt > 4000) {
+      lastOvertakePopupAt = now;
+      const p = projectToScreen(x, y + 1.6, z);
+      ui.spawnPopup(`OVERTAKE +$${bonus}`, p.x, p.y, '#b8ff3b');
+    }
   },
   onTrafficHit: (x: number, y: number, z: number) => {
     audio.playTrafficCrash();
@@ -1305,26 +1296,24 @@ const physEvents = {
     juice.addShake(0.68);
     vfx.emitSmashBurst(x, y, z, 'box', physics.vx * 0.4, physics.vz * 0.4);
     const p = projectToScreen(x, y + 2.0, z);
-    ui.spawnPopup('💥 CRASH! -HP', p.x, p.y, '#ff5e6c');
+    ui.spawnPopup('CRASH', p.x, p.y, '#ff5e6c');
   },
-  onPedestrianStartle: (x: number, y: number, z: number) => {
+  onPedestrianStartle: (_x: number, _y: number, _z: number) => {
     audio.playPedestrianStartle();
-    const p = projectToScreen(x, y + 0.8, z);
-    ui.spawnPopup('❗', p.x, p.y, '#ffe45c');
   },
   onClutchSave: () => {
     audio.playClutchSave();
     const p = projectToScreen(physics.x, physics.y + 3.8, physics.z);
-    ui.spawnPopup('😎 CLUTCH SAVE! +$35', p.x, p.y, '#62f5a8');
+    ui.spawnPopup('CLUTCH SAVE +$35', p.x, p.y, '#62f5a8');
   },
-  onBoxDropped: (x: number, y: number, z: number, remaining: number, total: number) => {
+  onBoxDropped: (x: number, y: number, z: number, remaining: number, _total: number) => {
     audio.playBoxDrop(getCargoDef().kind);
     juice.addShake(0.38);
     // The piece that fell is the one just above the boxes still on the truck.
     vehicleRig.launchCargoPieces([remaining], physics.vx, physics.vz);
     vfx.emitDroppedBox(x, y, z, physics.vx, physics.vz);
     const p = projectToScreen(x, y + 1.2, z);
-    ui.spawnPopup(`📦 BOX LOST! ${remaining}/${total}`, p.x, p.y, '#ff7a64');
+    ui.spawnPopup('BOX LOST', p.x, p.y, '#ff7a64');
   },
   onCargoSpill: (x: number, y: number, z: number) => {
     audio.playCargoSpill(getCargoDef().kind);
@@ -1333,7 +1322,7 @@ const physEvents = {
     vehicleRig.launchCargoPieces(shownCargoPieces(), physics.vx, physics.vz);
     vfx.emitCargoSpill(x, y, z, physics.vx, physics.vz);
     const p = projectToScreen(x, y + 1.8, z);
-    ui.spawnPopup('💥 ALL CARGO LOST!', p.x, p.y, '#ff5e6c');
+    ui.spawnPopup('CARGO LOST', p.x, p.y, '#ff5e6c');
     spillSummaryTimer = 1.15;
   },
   onTruckExplode: (x: number, y: number, z: number) => {
@@ -1343,21 +1332,21 @@ const physEvents = {
     juice.addShake(1.1);
     vfx.emitExplosion(x, y, z);
     const p = projectToScreen(x, y + 2.0, z);
-    ui.spawnPopup('🔥 TRUCK EXPLODED!!', p.x, p.y, '#ff4d1a');
+    ui.spawnPopup('WRECKED', p.x, p.y, '#ff4d1a');
     spillSummaryTimer = 1.35;
   },
   onLapComplete: (lap: number) => {
     audio.playFinish();
     vfx.emitConfetti(physics.x, physics.y, physics.z);
     const p = projectToScreen(physics.x, physics.y + 3.6, physics.z);
-    ui.spawnPopup(`🏁 LAP ${lap + 1}! +$150 & +20 HP`, p.x, p.y, '#62f5a8');
+    ui.spawnPopup(`LAP ${lap + 1} +$150`, p.x, p.y, '#62f5a8');
   },
   onFinish: () => {
     audio.playFinish();
     juice.addShake(0.35);
     vfx.emitConfetti(physics.x, physics.y, physics.z);
     const p = projectToScreen(physics.x, physics.y + 3.6, physics.z);
-    ui.spawnPopup('🎉 DELIVERED!', p.x, p.y, '#62f5a8');
+    ui.spawnPopup('DELIVERED!', p.x, p.y, '#62f5a8');
     finishSummaryTimer = 1.15;
   },
 };
@@ -1665,6 +1654,14 @@ function animate(now: number): void {
       playerZ: physics.z,
       playerYaw: physics.travelYaw,
     });
+
+    // Screen box around the truck and its stack: pop-ups are kept out of it.
+    const truckBase = projectToScreen(physics.x, physics.y, physics.z);
+    const stackTopY = physics.y + getVehicleDef().cargoAnchorY + physics.cargoRemaining * 0.42 + 0.6;
+    const truckTop = projectToScreen(physics.x, stackTopY, physics.z);
+    const truckH = Math.max(60, truckBase.y - truckTop.y);
+    const truckHalfW = Math.max(70, truckH * 0.36);
+    ui.setPlayerScreenRect({ left: truckBase.x - truckHalfW, right: truckBase.x + truckHalfW, top: truckTop.y - 24, bottom: truckBase.y + 30 });
 
     const targetFov = (clipMode ? 62 : 56) + (physics.isUsingNitro ? 12 : physics.boostTimer > 0 ? 9 : physics.isDrifting ? 3.5 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, rawDt * 6));

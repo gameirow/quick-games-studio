@@ -166,6 +166,13 @@ function buildSpeedoSvg(): string {
 }
 const svgSilhouetteCache = new Map<string, string>();
 
+interface ScreenRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 function padOrderNum(id: number): string {
   return String(id).padStart(2, '0');
 }
@@ -284,19 +291,13 @@ export class GameUI {
   private readonly toastEl: HTMLElement;
 
   // Live HUD refs
-  private readonly coinsHudEl: HTMLElement;
-  private readonly orderTagEl: HTMLElement;
-  private readonly progFillEl: HTMLElement;
   private readonly stabFillEl: HTMLElement;
   private readonly timerEl: HTMLElement;
   private readonly speedValEl: HTMLElement;
   private readonly speedoEl: HTMLElement;
   private readonly speedoFillEl: SVGPathElement;
   private readonly speedoNeedleEl: SVGGElement;
-  private readonly driftCalloutEl: HTMLElement;
-  private readonly cornerWarnEl: HTMLElement;
   private readonly cashoutBtnEl: HTMLButtonElement;
-  private readonly rivalPillEl: HTMLElement;
   private readonly sfxBtn: HTMLButtonElement;
   private readonly musicBtn: HTMLButtonElement;
   private readonly touchWrap: HTMLElement;
@@ -304,15 +305,10 @@ export class GameUI {
   // Curved SVG paths
   private readonly arcNitro: SVGPathElement;
   private readonly arcHp: SVGPathElement;
-  private readonly arcOvertake: SVGPathElement;
-  private readonly arcStunt: SVGPathElement;
-  private readonly arcSpeed: SVGPathElement;
-  private readonly multBadgeEl: HTMLElement;
 
   // Live Corner HUD Minimap (cached static SVG + 1 CSS-transformed arrow -> zero FPS cost!)
   private readonly minimapSvgEl: HTMLElement;
   private readonly minimapArrowEl: HTMLElement;
-  private readonly minimapLabelEl: HTMLElement;
   private mmScale = 1;
   private mmOffX = 0;
   private mmOffY = 0;
@@ -326,6 +322,7 @@ export class GameUI {
   private previewPartId: UpgradeDef['id'] = 'engine';
   private toastTimer = 0;
   private popupSlot = 0;
+  private playerRect: ScreenRect | null = null;
   private spinnerRaf = 0;
   private pendingSpinnerBonus = 0;
   private lastCueKey = '';
@@ -349,11 +346,9 @@ export class GameUI {
       <div class="hud-top hidden" id="hud-top">
         <div class="hud-left-col">
           <div class="hud-group">
-            <div class="pill gold-pill" id="hud-coins">🪙 0</div>
             <div class="pill" id="hud-timer">0.0s</div>
             <button class="gold hidden" id="btn-hud-cashout" style="padding:6px 11px;font-size:12px">CASH OUT</button>
           </div>
-          <div class="pill rival-pill hidden" id="hud-rival"></div>
         </div>
         <div class="hud-group">
           <button class="icon-btn" id="btn-sfx" title="Toggle SFX">🔊</button>
@@ -363,8 +358,6 @@ export class GameUI {
       </div>
 
       <div class="hud-center hidden" id="hud-center">
-        <div class="order-tag ol" id="order-tag">01 · BAY BRIDGE RAMEN</div>
-        <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
         <div class="stab-row ol">
           <span id="cargo-icon">🍜 7/7</span>
           <div class="stab-track"><div class="stab-fill" id="stab-fill"></div></div>
@@ -382,23 +375,8 @@ export class GameUI {
           </svg>
           <div class="arc-label ol" style="left:16px">NITRO · HP</div>
         </div>
-
-        <div class="arc-side">
-          <div class="arc-mult-badge ol" id="arc-mult">×1</div>
-          <svg class="arc-svg" viewBox="0 0 110 185">
-            <path d="M 54 170 Q 78 92 48 18" fill="none" stroke="rgba(14,16,23,0.55)" stroke-width="7" stroke-linecap="round"/>
-            <path id="arc-ov" d="M 54 170 Q 78 92 48 18" fill="none" stroke="#a3e635" stroke-width="5" stroke-linecap="round" stroke-dasharray="${ARC_LEN}" stroke-dashoffset="${ARC_LEN}"/>
-            <path d="M 69 170 Q 93 92 63 20" fill="none" stroke="rgba(14,16,23,0.55)" stroke-width="7" stroke-linecap="round"/>
-            <path id="arc-st" d="M 69 170 Q 93 92 63 20" fill="none" stroke="#38e0ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="${ARC_LEN}" stroke-dashoffset="${ARC_LEN}"/>
-            <path d="M 84 170 Q 106 92 78 24" fill="none" stroke="rgba(14,16,23,0.55)" stroke-width="7" stroke-linecap="round"/>
-            <path id="arc-sp" d="M 84 170 Q 106 92 78 24" fill="none" stroke="#c084fc" stroke-width="5" stroke-linecap="round" stroke-dasharray="${ARC_LEN}" stroke-dashoffset="${ARC_LEN}"/>
-          </svg>
-          <div class="arc-label ol" style="right:6px">PASS · DRIFT · SPD</div>
-        </div>
       </div>
 
-      <div class="corner-warn hidden" id="corner-warn"></div>
-      <div class="drift-callout ol hidden" id="drift-callout"></div>
 
       <div class="hud-bottom-left hidden" id="hud-bl">
         <div class="speedo" id="hud-speedo">
@@ -412,7 +390,6 @@ export class GameUI {
 
       <!-- Zero-Cost Live Corner HUD Minimap (Cached Static SVG + 1 CSS-Transformed Arrow) -->
       <div class="hud-minimap hidden" id="hud-minimap">
-        <div class="hud-mm-head" id="hud-mm-label">01 · CIRCUIT</div>
         <div class="hud-mm-canvas">
           <div class="hud-mm-svg" id="hud-mm-svg"></div>
           <div class="hud-mm-arrow" id="hud-mm-arrow"></div>
@@ -447,33 +424,22 @@ export class GameUI {
     this.modalEl = root.querySelector('#modal-backdrop')!;
     this.cueEl = root.querySelector('#cue-ribbon')!;
 
-    this.coinsHudEl = root.querySelector('#hud-coins')!;
-    this.orderTagEl = root.querySelector('#order-tag')!;
-    this.progFillEl = root.querySelector('#prog-fill')!;
     this.stabFillEl = root.querySelector('#stab-fill')!;
     this.timerEl = root.querySelector('#hud-timer')!;
     this.speedValEl = root.querySelector('#hud-speed-val')!;
     this.speedoEl = root.querySelector('#hud-speedo')!;
     this.speedoFillEl = root.querySelector('#spd-fill') as unknown as SVGPathElement;
     this.speedoNeedleEl = root.querySelector('#spd-needle') as unknown as SVGGElement;
-    this.driftCalloutEl = root.querySelector('#drift-callout')!;
-    this.cornerWarnEl = root.querySelector('#corner-warn')!;
     this.cashoutBtnEl = root.querySelector('#btn-hud-cashout')!;
-    this.rivalPillEl = root.querySelector('#hud-rival')!;
     this.sfxBtn = root.querySelector('#btn-sfx')!;
     this.musicBtn = root.querySelector('#btn-music')!;
     this.touchWrap = root.querySelector('#touch-controls')!;
 
     this.arcNitro = root.querySelector('#arc-nitro') as unknown as SVGPathElement;
     this.arcHp = root.querySelector('#arc-hp') as unknown as SVGPathElement;
-    this.arcOvertake = root.querySelector('#arc-ov') as unknown as SVGPathElement;
-    this.arcStunt = root.querySelector('#arc-st') as unknown as SVGPathElement;
-    this.arcSpeed = root.querySelector('#arc-sp') as unknown as SVGPathElement;
-    this.multBadgeEl = root.querySelector('#arc-mult')!;
 
     this.minimapSvgEl = root.querySelector('#hud-mm-svg')!;
     this.minimapArrowEl = root.querySelector('#hud-mm-arrow')!;
-    this.minimapLabelEl = root.querySelector('#hud-mm-label')!;
 
     this.sfxBtn.addEventListener('click', () => this.handlers.onToggleSfx());
     this.musicBtn.addEventListener('click', () => this.handlers.onToggleMusic());
@@ -947,12 +913,6 @@ export class GameUI {
     const rx = s0.right.x * 5.2;
     const ry = s0.right.z * 5.2;
 
-    const words = order.name.split(' ');
-    const shortName = words[0].endsWith('.') && words.length > 1 ? `${words[0]} ${words[1]}` : words[0];
-    this.minimapLabelEl.textContent = order.isEndless
-      ? '06 · ∞ ENDLESS GP'
-      : `${padOrderNum(order.id)} · ${shortName.toUpperCase()}`;
-
     this.minimapSvgEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
       <path d="${d}" fill="none" stroke="rgba(6,8,16,0.9)" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="${d}" fill="none" stroke="rgba(226,232,240,0.72)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -961,18 +921,13 @@ export class GameUI {
     </svg>`;
   }
 
-  public showGameplay(order: OrderDef, save: SaveData): void {
+  public showGameplay(order: OrderDef): void {
     this.titleEl.classList.add('hidden');
     this.tutorialEl.classList.add('hidden');
     this.hideModal();
     this.setHudVisible(true);
     const cargo = CARGOS[order.cargoId];
-    this.orderTagEl.textContent = order.isEndless
-      ? '06 · ∞ ENDLESS GRAND PRIX'
-      : `${padOrderNum(order.id)} · ${order.name.toUpperCase()}`;
     this.root.querySelector('#cargo-icon')!.textContent = `${cargo.icon} ${cargo.pieces}/${cargo.pieces}`;
-    this.coinsHudEl.textContent = `🪙 ${save.coins.toLocaleString()}`;
-    this.driftCalloutEl.classList.add('hidden');
     this.refreshTouchVisibility();
   }
 
@@ -989,8 +944,6 @@ export class GameUI {
     }
     if (!v) {
       this.touchWrap.classList.remove('show');
-      this.driftCalloutEl.classList.add('hidden');
-      this.cornerWarnEl.classList.add('hidden');
       this.cashoutBtnEl.classList.add('hidden');
       this.setTutorialCue(null);
     }
@@ -1029,8 +982,6 @@ export class GameUI {
     const mmY = params.playerZ * this.mmScale + this.mmOffY;
     const mmDeg = (Math.PI - params.playerYaw) * (180 / Math.PI);
     this.minimapArrowEl.style.transform = `translate3d(${mmX.toFixed(1)}px, ${mmY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${mmDeg.toFixed(1)}deg)`;
-    this.coinsHudEl.textContent = `🪙 ${params.coins.toLocaleString()}`;
-    this.progFillEl.style.width = `${Math.round(params.progress * 100)}%`;
     this.root.querySelector('#cargo-icon')!.textContent = `${params.cargoIcon} ${params.cargoRemaining}/${params.cargoTotal}`;
 
     const stabPct = Math.round(params.stability * 100);
@@ -1047,16 +998,6 @@ export class GameUI {
       this.cashoutBtnEl.classList.add('hidden');
     }
 
-    if (params.upcomingTurn !== 0) {
-      this.cornerWarnEl.classList.remove('hidden');
-      this.cornerWarnEl.innerHTML =
-        params.upcomingTurn > 0
-          ? `<span class="cw-accent">◀◀</span> DRIFT LEFT`
-          : `DRIFT RIGHT <span class="cw-accent">▶▶</span>`;
-    } else {
-      this.cornerWarnEl.classList.add('hidden');
-    }
-
     this.speedValEl.textContent = `${Math.round(params.speedKmh)}`;
     const spdFrac = Math.max(0, Math.min(1, params.speedKmh / SPEEDO_MAX));
     this.speedoFillEl.style.strokeDashoffset = `${(100 * (1 - spdFrac)).toFixed(1)}`;
@@ -1071,46 +1012,41 @@ export class GameUI {
     setArc(this.arcHp, params.hpRatio);
     this.arcHp.classList.toggle('hp-danger', params.hpRatio < 0.3);
 
-    setArc(this.arcOvertake, params.overtakeMeter);
-    setArc(this.arcStunt, params.stuntMeter);
-    setArc(this.arcSpeed, params.speedMeter);
-    this.multBadgeEl.textContent = `×${params.styleMultiplier}`;
-    this.multBadgeEl.style.color = params.styleMultiplier >= 4 ? '#38e0ff' : params.styleMultiplier >= 2 ? '#f5b82e' : '#98a2b3';
+  }
 
-    if (params.rival.rival) {
-      this.rivalPillEl.classList.remove('hidden');
-      this.rivalPillEl.textContent = `${params.rival.pointsNeeded} pts to #${Math.max(1, params.rival.currentRank - 1)}`;
-    } else {
-      this.rivalPillEl.classList.remove('hidden');
-      this.rivalPillEl.textContent = `#1 Leader`;
-    }
-
-    if (params.isUsingNitro) {
-      this.driftCalloutEl.classList.remove('hidden');
-      this.driftCalloutEl.innerHTML = `<span class="drift-tier t1">NITRO BURN</span>`;
-    } else if (params.boostTimer > 0) {
-      this.driftCalloutEl.classList.remove('hidden');
-      this.driftCalloutEl.innerHTML = `<span class="drift-tier t3">TURBO BOOST</span>`;
-    } else if (params.driftTier > 0) {
-      this.driftCalloutEl.classList.remove('hidden');
-      const labels = ['', 'BLUE DRIFT', 'ORANGE DRIFT', 'GOLD TURBO READY'];
-      this.driftCalloutEl.innerHTML = `<span class="drift-tier t${params.driftTier}">${labels[params.driftTier]}</span>`;
-    } else if (params.smashCombo >= 2) {
-      this.driftCalloutEl.classList.remove('hidden');
-      this.driftCalloutEl.innerHTML = `<span class="drift-tier t2">SMASH ×${params.smashCombo}</span>`;
-    } else {
-      this.driftCalloutEl.classList.add('hidden');
-    }
+  /** The truck and its stack on screen; pop-ups never land inside it. */
+  public setPlayerScreenRect(rect: ScreenRect | null): void {
+    this.playerRect = rect;
   }
 
   public spawnPopup(text: string, screenX: number, screenY: number, color = '#f5b82e'): void {
     const el = document.createElement('div');
     el.className = 'popup-word';
     el.textContent = text;
-    const yOff = (this.popupSlot % 3) * -28;
+    const slot = this.popupSlot;
     this.popupSlot = (this.popupSlot + 1) % 3;
-    el.style.left = `${Math.round(screenX)}px`;
-    el.style.top = `${Math.round(screenY + yOff)}px`;
+    const halfW = Math.max(18, text.length * 5.5);
+    let x = screenX + (Math.random() * 2 - 1) * 14;
+    let y = screenY - slot * 26;
+
+    // Never over the truck: slide out to the nearer side (alternating when dead centre).
+    const r = this.playerRect;
+    if (r && x + halfW > r.left && x - halfW < r.right && y + 14 > r.top && y - 14 < r.bottom) {
+      const mid = (r.left + r.right) / 2;
+      const goLeft = Math.abs(x - mid) < 12 ? slot % 2 === 0 : x < mid;
+      x = goLeft ? r.left - halfW - 12 : r.right + halfW + 12;
+      y = Math.min(Math.max(y, r.top + 18), r.top + (r.bottom - r.top) * 0.55);
+      const minX = halfW + 8;
+      const maxX = window.innerWidth - halfW - 8;
+      if (x < minX || x > maxX) {
+        // No room beside it (narrow phone): go above the stack instead.
+        x = Math.min(Math.max(mid, minX), maxX);
+        y = r.top - 22 - slot * 24;
+      }
+    }
+
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
     el.style.color = color;
     this.popupsEl.appendChild(el);
     window.setTimeout(() => el.remove(), 860);
@@ -1704,7 +1640,7 @@ export class GameUI {
         <div class="jp-modal-body">
           <div class="modal-head">
             <div class="modal-head-left">
-              <div class="modal-eyebrow">ランキング · TOKYO DRIFT RANKS</div>
+              <div class="modal-eyebrow">ランキング · DRIFT RANKS</div>
               <div class="modal-title">LEADERBOARD</div>
             </div>
             <div class="modal-head-right">

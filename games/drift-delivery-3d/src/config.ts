@@ -282,7 +282,7 @@ export const VEHICLES: VehicleDef[] = [
   },
   {
     id: 'scooter',
-    name: "Toyota Hilux '97 Ute",
+    name: "Kaze '97 Ute",
     tagline: 'Razor-sharp alley drift pickup',
     cost: 320,
     bodyColor: 0x6ba7d6,
@@ -322,8 +322,8 @@ export const VEHICLES: VehicleDef[] = [
   },
   {
     id: 'pickup',
-    name: 'Toyota AE86 Trueno',
-    tagline: 'Initial-D mountain tofu slides',
+    name: 'Tofu Runner Coupe',
+    tagline: 'Mountain-pass tofu slides',
     cost: 1450,
     bodyColor: 0xf5f5f5,
     accentColor: 0x22202b,
@@ -342,7 +342,7 @@ export const VEHICLES: VehicleDef[] = [
   },
   {
     id: 'buggy',
-    name: 'Nissan R34 GT-R',
+    name: 'Raijin RS-4',
     tagline: 'Twin-turbo Bayside drift beast',
     cost: 2500,
     bodyColor: 0x2f6be0,
