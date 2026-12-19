@@ -1,0 +1,19 @@
+{
+  "name": "sunslip",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite src",
+    "build": "node build.mjs",
+    "preview": "vite preview",
+    "offline": "npm run build && node -e \"require('node:fs').copyFileSync('dist/index.html','index.html')\""
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "vite": "^6.4.6"
+  }
+}

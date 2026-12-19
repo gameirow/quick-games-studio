@@ -1,0 +1,3 @@
+# Preserve the template line endings and keep the generated bundle out of diffs.
+/index.html -text -diff linguist-generated=true
+/src/index.html text eol=crlf
