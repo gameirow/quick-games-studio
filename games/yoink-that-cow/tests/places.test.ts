@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { OPEN, RULE, airTime, drift, isOpen, kinds, lockNote, opened, picks, playable } from '../src/rules/places.ts';
 import { bank, loadGame, store } from '../src/rules/save.ts';
+import { Round } from '../src/rules/orders.ts';
 
 const box = new Map<string, string>(); Object.assign(globalThis, { window: { localStorage: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) } } });
 beforeEach(() => { box.clear(); store(loadGame()); });
@@ -24,8 +25,29 @@ test('Moon Farm opens at 250 right animals ever, once', () => {
   assert.deepEqual(opened(240, 262), ['moon']); assert.deepEqual(opened(262, 300), []); assert.deepEqual(opened(30, 260), ['night', 'bay', 'moon']);
 });
 test("Moon Farm wants the farm's four; its wrong ones are the skunk, bull and alien", () => {
-  assert.deepEqual(kinds('moon'), ['chicken', 'pig', 'cow', 'giraffe', 'skunk', 'bull', 'alien']);
-  assert.deepEqual(kinds('farm'), ['chicken', 'pig', 'cow', 'giraffe', 'skunk', 'goat', 'bull']); assert.deepEqual(kinds('night'), kinds('farm')); assert.deepEqual(kinds('bay'), kinds('farm'));
+  assert.deepEqual(kinds('moon'), ['chicken', 'cow', 'pig', 'giraffe', 'skunk', 'bull', 'alien']);
+  assert.deepEqual(kinds('farm'), ['chicken', 'cow', 'pig', 'giraffe', 'skunk', 'goat', 'bull']); assert.deepEqual(kinds('night'), kinds('farm'));
+});
+test('Frozen Bay wants penguins, seals and reindeer; its wrong ones are the yeti and the polar bear', () => {
+  assert.deepEqual(kinds('bay'), ['penguin', 'seal', 'reindeer', 'yeti', 'polar']);
+  const r = new Round(() => 0.3, 60, RULE.bay.want); assert.deepEqual(r.order.map((o) => [o.kind, o.need]), [['seal', 1], ['penguin', 1]]);
+  for (const seed of [0, 0.2, 0.5, 0.8, 0.999]) { // later orders only ever ask for the Bay's three, and never more than two reindeer
+    const q = new Round(() => seed, 60, RULE.bay.want); q.start();
+    for (let i = 0; i < 12; i++) { for (const o of q.order) { assert.ok(['penguin', 'seal', 'reindeer'].includes(o.kind)); if (o.kind === 'reindeer') assert.ok(o.need <= 2); } for (const o of [...q.order]) for (let n = o.need; n > 0; n--) { q.yoinked(o.kind); q.landed(o.kind, true); } }
+    assert.equal(q.level, 13);
+  }
+});
+test('the last four places each want their own three animals and have their own wrong ones', () => {
+  const want = { savanna: ['ostrich', 'zebra', 'elephant'], dino: ['babydino', 'trike', 'longneck'], city: ['penguin', 'zebra', 'elephant'], swamp: ['toad', 'bat', 'gator'] } as const;
+  const wrong = { savanna: ['lion', 'monkey'], dino: ['trex'], city: ['pigeon', 'keeper'], swamp: ['ghost'] } as const;
+  for (const id of ['savanna', 'dino', 'city', 'swamp'] as const) {
+    assert.deepEqual(kinds(id), [...want[id], ...wrong[id]]);
+    for (const seed of [0, 0.4, 0.999]) { // every order asks only for the place's own three, never more than two of the biggest
+      const q = new Round(() => seed, 60, RULE[id].want); q.start();
+      for (let i = 0; i < 10; i++) { for (const o of q.order) { assert.ok((want[id] as readonly string[]).includes(o.kind)); if (o.kind === want[id][2]) assert.ok(o.need <= 2); } for (const o of [...q.order]) for (let n = o.need; n > 0; n--) { q.yoinked(o.kind); q.landed(o.kind, true); } }
+      assert.equal(q.level, 11);
+    }
+  }
 });
 test('Frozen Bay ice physics: slow to speed up, drifts on for ~1.5 s after stopping', () => {
   assert.equal(RULE.bay.slip, 1); assert.equal(RULE.farm.slip, 0); assert.equal(RULE.moon.slip, 0);

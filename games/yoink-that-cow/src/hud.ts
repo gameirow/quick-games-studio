@@ -20,7 +20,7 @@ export function portraits(renderer: THREE.WebGLRenderer, src: RigSource[]): Reco
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 50), sun = new THREE.DirectionalLight(0xfff0d0, 2.2), n = 132, pic = document.createElement('canvas'), face = {} as Record<Kind, string>; sun.position.set(-3, 6, 7); s.add(sun, new THREE.HemisphereLight(0xffffff, 0xd8c8a0, 2.1)); s.background = new THREE.Color(PAPER); pic.width = pic.height = n; renderer.setPixelRatio(1); renderer.setSize(n, n, false);
   for (const q of src) {
     const a = new Animal(q.kind, q, s, () => {}); a.place(0, 0, 0.5); for (let i = 0; i < 40; i++) a.update(0.016, 1); a.rig.root.updateMatrixWorld(true);
-    const h = a.rig.bone('head').getWorldPosition(new THREE.Vector3()), d = { chicken: 2.4, skunk: 3.1, pig: 4, goat: 4.3, cow: 4.8, giraffe: 5.2, bull: 6, alien: 4.8, reindeer: 5.4, polar: 6 }[q.kind]; h.y += d * 0.03; c.position.set(h.x + d * 0.1, h.y + d * 0.06, h.z + d); c.lookAt(h); renderer.render(s, c); pic.getContext('2d')!.drawImage(renderer.domElement, 0, 0); face[q.kind] = pic.toDataURL('image/webp', 0.9); a.remove();
+    const h = a.rig.bone('head').getWorldPosition(new THREE.Vector3()), d = { chicken: 2.4, skunk: 3.1, pig: 4, goat: 4.3, cow: 4.8, giraffe: 5.2, bull: 6, alien: 4.8, reindeer: 5.4, polar: 6, seal: 3.6, penguin: 3, yeti: 6.4, zebra: 5.2, ostrich: 4.2, elephant: 7, lion: 5.4, monkey: 3.4, babydino: 3.4, trike: 5.6, longneck: 5.6, trex: 6.8, pigeon: 2.6, keeper: 4.6, toad: 2.8, gator: 4.6, bat: 2.8, ghost: 4.8 }[q.kind]; h.y += d * 0.03; c.position.set(h.x + d * 0.1, h.y + d * 0.06, h.z + d); c.lookAt(h); renderer.render(s, c); pic.getContext('2d')!.drawImage(renderer.domElement, 0, 0); face[q.kind] = pic.toDataURL('image/webp', 0.9); a.remove();
   }
   return face;
 }
@@ -30,6 +30,7 @@ export class Hud {
   onPause: () => void = () => {}; onResume: () => void = () => {}; onRestart: () => void = () => {};
   onToggleSfx: () => void = () => {}; onToggleMus: () => void = () => {};
   private face: Record<Kind, string>; private shown: Record<string, string> = {};
+  /** Portraits of animals that loaded later. */ addFaces(f: Partial<Record<Kind, string>>): void { Object.assign(this.face, f); }
   constructor(face: Record<Kind, string>) {
     this.face = face; $('again').addEventListener('click', () => this.onAgain()); $('toShop').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onShop(); }); $('placeRow').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); this.onPlace(b.dataset.id!); });
     // #over always fills the window, whatever the card's type size: refit whenever the window changes
@@ -97,9 +98,15 @@ export class Hud {
   say(t: string, loud = false): void { if (t) this.text('tip', t); const c = t ? (loud ? 'show loud' : 'show') : ''; if ($('tip').className !== c) $('tip').className = c; }
   float(t: string, good: boolean, cash = false): void { const d = document.createElement('div'); d.className = `float ${good ? 'good' : 'bad'}${cash ? ' cashy' : ''}`; d.textContent = t; $('hud').append(d); setTimeout(() => d.remove(), 1000); }
   cross(x: number, y: number, show: boolean, ready: boolean, on: boolean): void { const c = $('cross'); c.style.display = show ? 'block' : 'none'; c.style.left = `${(x + 1) * 50}%`; c.style.top = `${(1 - y) * 50}%`; c.style.opacity = ready ? '1' : '0.4'; c.classList.toggle('on', on); }
-  mess(stink: number, panic: number, slime = 0): void {
+  mess(stink: number, panic: number, slime = 0, snow = 0, poop = 0, boo = 0): void {
     $('stink').style.opacity = String(Math.min(1, stink * 1.6)); $('vig').style.opacity = String(panic);
     const s = $('slime'); s.style.opacity = String(Math.min(1, slime * 1.7)); s.style.transform = slime > 0 ? `translateY(${((1 - slime) * 18).toFixed(1)}%)` : '';
+    const drop = $('poop'), scare = $('boo');
+    drop.style.opacity = String(Math.min(1, poop * 2));
+    drop.style.transform = poop ? `translateY(${(1 - poop) * 24}%)` : '';
+    scare.style.opacity = String(Math.min(1, boo * 1.6));
+    scare.style.transform = boo ? `scale(${0.95 + 0.4 * boo ** 7})` : '';
+    const w = $('snow'); w.style.opacity = String(Math.min(1, snow * 2.2)); w.style.transform = snow > 0 ? `translateY(${((1 - snow) * 12).toFixed(1)}%) scale(${(1 + Math.max(0, snow - 0.92) * 3).toFixed(3)})` : ''; // hits a little big, then slides down as it melts
   }
   /** The card adds itself up in front of you, line by line. A press anywhere on it skips to the end. */
   results(r: Round, t: Tally, starPrize: number, record: boolean, _total: number, _coins: number, coinPay: number, meta?: ResultsMeta): void {

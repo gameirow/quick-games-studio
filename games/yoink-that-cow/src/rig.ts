@@ -7,7 +7,8 @@ import type { Kind } from './rules/orders.ts';
 type Bone = { o: THREE.Object3D; at: THREE.Vector3 };
 export const KINDS: readonly Kind[] = ['chicken', 'pig', 'cow', 'giraffe', 'skunk', 'goat', 'bull'];
 /** Size of the eyes compared with the giraffe's: how far brows and eyes jump. */
-const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 0.43, skunk: 0.59, goat: 0.73, bull: 0.98, alien: 0.84, reindeer: 0.52, polar: 0.54 };
+const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 0.43, skunk: 0.59, goat: 0.73, bull: 0.98, alien: 0.84, reindeer: 0.52, polar: 0.54, seal: 0.4, penguin: 0.45, yeti: 0.6,
+  zebra: 0.55, ostrich: 0.5, elephant: 0.6, lion: 0.6, monkey: 0.5, babydino: 0.5, trike: 0.6, longneck: 0.6, trex: 0.7, pigeon: 0.45, keeper: 0.5, toad: 0.5, gator: 0.55, bat: 0.45, ghost: 0.6 };
 export interface RigSource { kind: Kind; scene: THREE.Object3D; material: THREE.MeshLambertMaterial }
 
 export async function loadModel(name: string): Promise<{ scene: THREE.Object3D; material: THREE.MeshLambertMaterial }> {
@@ -15,7 +16,13 @@ export async function loadModel(name: string): Promise<{ scene: THREE.Object3D; 
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; return { scene: gltf.scene, material: new THREE.MeshLambertMaterial({ map, vertexColors: true }) };
 }
 
-export const loadRig = async (kind: Kind): Promise<RigSource> => ({ kind, ...(await loadModel(kind)) });
+// The new cast carries its palette and contact shadows in the mesh.
+const painted = new Set<Kind>(['babydino','trike','longneck','trex','keeper','pigeon','ghost','toad','bat','gator','monkey','zebra','lion','ostrich','elephant']);
+export async function loadRig(kind: Kind): Promise<RigSource> {
+  if (!painted.has(kind)) return { kind, ...(await loadModel(kind)) };
+  const { scene } = await new GLTFLoader().loadAsync(`./art/${kind}.glb`);
+  return { kind, scene, material: new THREE.MeshLambertMaterial({ vertexColors: true }) };
+}
 
 /** Moon Farm's alien, badly dressed as a cow: reuses cow.glb with zero extra download, shifting pink/muzzle/hoof areas alien-green and adding a belly zip seam. */
 export function alienRig(cow: RigSource): RigSource {
@@ -64,11 +71,11 @@ export class Rig {
   /** Height of the body's middle above the feet. */
   readonly mid: number; /** Joints in the neck: 4 for the giraffe, 2 for the others. */ private necks = 0;
   constructor(src: RigSource) {
-    this.eye = FACE[src.kind];
+    this.eye = FACE[src.kind]; this.painted = painted.has(src.kind); this.kind = src.kind;
     const m = clone(src.scene); m.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { const s = o as THREE.SkinnedMesh; s.material = src.material; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; } if ((o as THREE.Bone).isBone) this.b[o.name] = { o, at: o.position.clone() }; });
     this.mid = this.b.body.at.y; while (this.b[`neck${this.necks + 1}`]) this.necks++; this.unsquash.add(m); m.position.y = -this.mid; this.squash.add(this.unsquash); this.turn.add(this.squash); this.turn.position.y = this.mid; this.root.add(this.turn);
   }
-  private readonly eye: number;
+  private readonly eye: number; private readonly painted: boolean; private readonly kind: Kind;
   private glows: THREE.Sprite[] | null = null;
   /** Farm at Night: two warm glowing eyes peering out of the dark on the eye bones. */
   glow(on: boolean): void {
@@ -103,12 +110,22 @@ export class Rig {
       up.rotation.set(-Math.sin(a) * 0.75 * amount + (front ? -0.85 : 0.75) * splay + trail * 1.15 + loose, 0, s * (splay * 0.75 + loose)); lo.rotation.set((front ? 1 : 0.7) * lift * amount * 1.2 + (front ? 0.5 : -0.15) * splay + trail * 0.25 + loose * 1.4, 0, 0);
     }
   }
-  /** Wings: 0 folded, 1 flapping like mad. Only the chicken has them. */
-  setWings(k: number): void { for (const [n, s] of [['L', 1], ['R', -1]] as const) { const w = this.b[`wing${n}`]; if (w) w.o.rotation.set(0.25 * k, 0, s * k * (0.85 + Math.sin(this.t * 34 + s) * 0.75)); } }
+  /** Folded bird wings lift outwards. The bat's wings already extend sideways. */
+  setWings(k: number): void {
+    for (const [n, s] of [['L', 1], ['R', -1]] as const) {
+      const w = this.b[`wing${n}`];
+      if (!w) continue;
+      const lift = this.kind === 'bat' ? Math.sin(this.t * 19) * 0.79 : 0.85 + Math.sin(this.t * 34 + s) * 0.75;
+      w.o.rotation.set(0.25 * k, 0, s * k * lift);
+    }
+  }
   /** mouth 0 to 1; eyes 1 = normal, 1.7 = popping out; lids 0 open to 1 shut. */
   /** Wide open, the lids slip inside the eyeball, so a bulging eye is white all round. */
   setFace(mouth: number, eyes: number, lids: number): void {
-    this.b.jaw.o.rotation.x = mouth * 0.72; const brow = clamp((eyes - 1) / 0.6, 0, 1), big = this.eye;
+    if (this.painted) eyes = 1 + (eyes - 1) * 0.53;
+    if (this.kind === 'ghost') this.b.jaw.o.scale.y = 1 + mouth * 2.6;
+    else this.b.jaw.o.rotation.x = mouth * 0.72;
+    const brow = clamp((eyes - 1) / 0.6, 0, 1), big = this.eye;
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const e = this.b[`eye${n}`], l = this.b[`lid${n}`], w = this.b[`brow${n}`]; e.o.scale.setScalar(eyes); e.o.position.copy(e.at).add(V.set(s * 0.03, 0.012, 0.03).multiplyScalar((big * (eyes - 1)) / 0.6)); l.o.scale.setScalar(eyes * lerp(0.78, 1, Math.min(1, lids * 5))); l.o.position.copy(e.o.position);
       l.o.rotation.x = lerp(-0.5, 0.98, lids); if (w) { w.o.position.copy(w.at).add(V.set(s * 0.02 * brow, 0.13 * brow - 0.035 * lids, 0.02 * brow).multiplyScalar(big)); w.o.rotation.z = s * (-0.35 * brow + 0.1 * lids); }

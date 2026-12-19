@@ -10,7 +10,8 @@ import { KEY, loadGame, store, useCrazyGamesData } from './rules/save.ts';
 import { PickupsView } from './pickups3d.ts';
 import { Puffs } from './puffs.ts';
 import { Quality } from './quality.ts';
-import { KINDS, alienRig, loadRig } from './rig.ts';
+import { KINDS, alienRig, loadRig, type Kind } from './rig.ts';
+import { isOpen, kinds, playable, type PlaceId } from './rules/places.ts';
 import { Game } from './round.ts';
 import { heard, music, mute, setSfx, unlock } from './sound.ts';
 import { QUALITY, VIEW } from './tuning.ts';
@@ -32,10 +33,13 @@ async function start(): Promise<void> {
   const portal = portalSdk.init({ onPause: () => { paused = true; }, onResume: () => { paused = false; last = performance.now(); }, onMute: (m) => { adMuted = m; muting(); } }).catch(() => 'standalone');
   const canvas = document.getElementById('c') as HTMLCanvasElement, renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 700); camera.position.copy(EYE); camera.rotation.order = 'YXZ'; scene.add(camera);
-  const [gunP, rigsP, picksP] = [Gun.load(scene, camera), Promise.all(KINDS.map(loadRig)), PickupsView.load(scene)];
+  const [gunP, rigsP, picksP] = [Gun.load(scene, camera), Promise.all([...new Set([...KINDS, ...kinds(loadGame().place as PlaceId)])].filter((k) => k !== 'alien').map(loadRig)), PickupsView.load(scene)];
   await portal; useCrazyGamesData([KEY]);
   const [land, gun, baseSrc, picks] = await Promise.all([buildField(scene, lookOf(loadGame().place)), gunP, rigsP, picksP]);
   const src = [...baseSrc, alienRig(baseSrc.find((q) => q.kind === 'cow')!)], hud = new Hud(portraits(renderer, src));
+  /** The farm's animals and the saved place's load first; another place's load when it is picked, or quietly once the game runs. */
+  const loading = new Map<Kind, Promise<void>>(), load = (k: Kind) => { let p = loading.get(k); if (!p) { p = loadRig(k).then((q) => { src.push(q); hud.addFaces(portraits(renderer, [q])); }, (e) => { loading.delete(k); throw e; }); loading.set(k, p); } return p; };
+  const need = (ks: Kind[]): Promise<void> => Promise.all(ks.filter((k) => !src.some((q) => q.kind === k)).map(load)).then(() => {});
   portalMute((on) => { setMuted = on; muting(); });
   let sharp: number = QUALITY.sharp; function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
   const quality = new Quality([
@@ -44,7 +48,8 @@ async function start(): Promise<void> {
     () => { land.thin(QUALITY.grass); land.low(); return true; },
   ]);
   const aim = new Aim(canvas, camera, unlock), game = new Game({ src, scene, camera, aim, gun, hud, puffs: new Puffs(scene), land, picks });
-  const shop = new Workshop(game.save), places = placePicker(game, land, hud);
+  const shop = new Workshop(game.save), places = placePicker(game, land, hud, need);
+  setTimeout(() => { for (const id of playable()) if (isOpen(id, game.save.caught)) need(kinds(id)).catch(() => {}); }, 4000);
   let userPaused = false;
   const syncAudio = () => { setSfx(game.save.sound); hud.audioState(game.save.sound, game.save.music); };
   syncAudio();

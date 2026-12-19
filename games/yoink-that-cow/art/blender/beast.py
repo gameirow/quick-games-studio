@@ -6,9 +6,10 @@ from animal import *
 BLACK, WHITE, DARK, RED = lin(0x160c08), lin(0xfffdf8), lin(0x2e1a12), lin(0x6b1f22)
 
 class Beast:
-    def __init__(self, name, height, top, ground, views, erase, mid, sheet=None):
-        """height in metres from `ground` up to `top` (pixels). mid: the middle of the body (side x, y). sheet: the picture's file, when it is not <name>.jpeg."""
-        self.name, self.K = name, height / (ground - top); self.sheet = Sheet(sheet or f'{name}.jpeg', views, erase, ground, self.K)
+    def __init__(self, name, height, top, ground, views, erase, mid, sheet=None, snap=False):
+        """height in metres from `ground` up to `top` (pixels). mid: the middle of the body (side x, y). sheet: the picture's file, when it is not <name>.jpeg.
+        snap: eyes, brows, ear roots and tufts are fitted to the skin (eyes set into the face, roots sunk in), so nothing floats or hides inside the head."""
+        self.name, self.K, self.snap, self.headmesh = name, height / (ground - top), snap, None; self.sheet = Sheet(sheet or f'{name}.jpeg', views, erase, ground, self.K)
         self.x, self.parts = Extras(), []; self.bones = {'root': (None, (0, 0, 0)), 'body': ('root', self.P(*mid))}; self.mid = mid
     def P(self, side, y, x=0): return self.sheet.at(side, y, x)
     def row(self, side, y, r, w, x=0): return (*self.P(side, y, x), r * self.K, w * self.K)
@@ -23,7 +24,25 @@ class Beast:
         """joints: two neck joints, then the head's. front: from which y down the front view may paint the chest (above it hangs the head)."""
         j = [self.P(*q) for q in joints]; B = self.bones; B['neck1'] = ('body', j[0]); B['neck2'] = ('neck1', j[1]); B['head'] = ('neck2', j[2]); self.head = j[2]
         root, nose = self.P(*self.mid), self.P(*head[-3][:2]); self.neckw = lambda p: chain(p, [root, *j, nose], ['body', 'neck1', 'neck2', 'head'])
-        self.part(self.tube(torso, n, power), 'body', front=self.below(*front), **kw); self.part(self.tube(neck, 22), self.neckw, front=self.below(*front)); self.part(self.tube(head, 24, hpower), 'head', **head_kw)
+        self.headmesh = self.tube(head, 24, hpower); self.part(self.tube(torso, n, power), 'body', front=self.below(*front), **kw); self.part(self.tube(neck, 22), self.neckw, front=self.below(*front)); self.part(self.headmesh, 'head', **head_kw)
+
+    # ---- fitting parts to the skin (used when snap is on)
+    @staticmethod
+    def _tree(meshes):
+        V_, F = [], []
+        for v, f in meshes: n = len(V_); V_ += [tuple(map(float, q)) for q in v]; F += [tuple(int(i) + n for i in q) for q in f]
+        return BVHTree.FromPolygons(V_, F)
+    def face_z(self, x, y):
+        """How far forward the head's skin is at this sideways x and height y (metres), seen from the front; None if the head is not there."""
+        h = self._tree([self.headmesh]).ray_cast(V((x, y, 50.)), V((0, 0, -1.))); return None if h[0] is None else h[0][2]
+    def onskin(self, p, depth):
+        """p moved in along the line to the head bone until it is `depth` metres under the skin (when it is outside or just under it)."""
+        p = np.array(p, float); c = np.array(self.head); d = c - p; D = np.linalg.norm(d)
+        if D < 1e-6: return p
+        d /= D; tree = self._tree([q['mesh'] for q in self.parts if q.get('fuse', True)])
+        o = p - d * 5.0; h = tree.ray_cast(V(o), V(d))  # from far outside, along the same line: the first skin it meets
+        if h[0] is None: return p
+        hit = np.array(h[0]); return p if (p - hit) @ d > depth else hit + d * depth
     def leg(self, name, rows, hip, knee, front=True, back=True):
         for s, n in ((1, 'L'), (-1, 'R')):
             def along(y):
@@ -45,11 +64,14 @@ class Beast:
                 d = b - a; u = np.clip(((p - a) @ d) / (d @ d), 0, 1); c = a + u[:, None] * d; e = np.linalg.norm((p - c)[:, 1:], axis=1); m = e < best; best[m] = e[m]; out[m] = (c + (p - c) * k)[m]
             return out
         return f
-    def ears(self, base, tip, width, hollow=.42, droop=0, forward=0, n=8, m=5, blunt=5, **kw):
-        """A leaf, hollow at the front. droop bends the tip down, forward bends it to the viewer (both in lengths of the ear)."""
+    def ears(self, base, tip, width, hollow=.42, droop=0, forward=0, n=8, m=5, blunt=5, turn=0, paint=None, **kw):
+        """A leaf, hollow at the front. droop bends the tip down, forward bends it to the viewer (both in lengths of the ear).
+        turn: degrees the leaf is turned about its own length, so the hollow looks forward (a horse's ears) instead of sideways."""
         for s, N in ((1, 'L'), (-1, 'R')):
             V_, F = [], []; a, b = np.array(self.P(base[0], base[1], s * base[2])), np.array(self.P(tip[0], tip[1], s * tip[2])); ax = b - a; L = np.linalg.norm(ax); ax /= L
             up = np.array([0, 1., 0]) if abs(ax[1]) < .8 else np.array([0, 0, -1.]); up -= ax * (ax @ up); up /= np.linalg.norm(up); out = np.cross(ax, up) * s
+            if turn: c, q = math.cos(math.radians(turn)), math.sin(math.radians(turn)); up, out = up * c + out * q, out * c - up * q
+            if self.snap: a = self.onskin(a, width * self.K * .35); L = np.linalg.norm(b - a)
             for face in (1, 0):
                 for i in range(n):
                     t = i / (n - 1); w = width * self.K * (.34 + .66 * math.sin(math.pi * min(1, t * .98 + .02) ** .8) ** (.9 if blunt < 9 else .3)) * (1 - t ** blunt)
@@ -57,12 +79,35 @@ class Beast:
             for f in (0, 1):
                 for i in range(n - 1):
                     for j in range(m - 1): q0 = f * n * m + i * m + j; q = (q0, q0 + m, q0 + m + 1, q0 + 1); F.append(q if (f == 0) == (s > 0) else q[::-1])
-            self.bones[f'ear{N}'] = ('head', tuple(a)); self.part((np.array(V_), F), f'ear{N}', side=.001, fuse=False, **kw)
+            self.bones[f'ear{N}'] = ('head', tuple(a))
+            if paint is None: self.part((np.array(V_), F), f'ear{N}', side=.001, fuse=False, **kw); continue
+            # plain colours instead of the sheet (for ears so big they hide the head in the drawings): the hollow side paint[0], fading to paint[1] at the rim, the back paint[1]
+            inner, outer = paint; C = [outer if face == 0 else outer + (inner - outer) * min(1, (1 - abs(j / (m - 1) * 2 - 1)) * 1.6) * min(1, (1 - i / (n - 1)) * 3 + .2) for face in (1, 0) for i in range(n) for j in range(m)]
+            self.x.add(V_, F, np.array(C), {f'ear{N}': 1})
+
+    def flap(self, outline, side, thick, inner, outer, lean=0.3, bone_at=None, name='ear'):
+        """A flat ear the shape of the front view: outline is (sideways, y) all round, in pixels, for the left one (the right is its mirror).
+        It stands at `side` (side-view x), leaning back by `lean` pixels per pixel sideways; the front is `inner` fading to `outer` at the rim, the back `outer`."""
+        O = np.array(outline, float); c = O.mean(0); K = self.K
+        Q = np.vstack([O[-1], O, O[:2]]); O = np.array([.5 * (2 * b + (cc - a) * t + (2 * a - 5 * b + 4 * cc - d) * t * t + (3 * b - a - 3 * cc + d) * t ** 3) for a, b, cc, d in zip(Q, Q[1:], Q[2:], Q[3:]) for t in (0, .25, .5, .75)])  # a smooth closed curve
+        for s, N in ((1, 'L'), (-1, 'R')):
+            def at(q, back=0.0): sw, y = q; return np.array(self.P(side + (sw - O[:, 0].min()) * lean + back, y, s * sw))
+            n = len(O); V_ = [at(c)] + [at(q) for q in O] + [at(c, thick)] + [at(q, thick * .6) for q in O]
+            F = []
+            for i in range(n):
+                j = (i + 1) % n; F += [(0, 1 + j, 1 + i), (n + 1, n + 2 + i, n + 2 + j), (1 + i, 1 + j, n + 2 + j, n + 2 + i)]
+            if s < 0: F = [f[::-1] for f in F]
+            C = [inner] + [outer * .9 + inner * .1] * n + [outer] * (n + 1)
+            root = at(bone_at or (O[:, 0].min(), c[1])); self.bones[f'{name}{N}'] = ('head', tuple(root)); self.x.add(V_, F, np.array(C), {f'{name}{N}': 1})
 
     def eyes(self, at, r, iris, lid, look=(.62, -.02, .80), pupil=13, ring=23, brow=DARK, brow_up=50, brow_size=1.0, frown=0, lid_to=(.30, .78, -.55), n=14):
         K, x = self.K, self.x; R = r * K; iris = np.array(iris)
         for s, N in ((1, 'L'), (-1, 'R')):
             c = np.array(self.P(at[0], at[1], s * at[2])); g = np.array((s * look[0], look[1], look[2])); B = np.array(self.P(at[0] - 6, at[1] - brow_up, s * (at[2] - 2)))
+            if self.snap:  # the eye sits where the drawing's front view puts it, sunk 40% into the skin; the brow lies on the skin above it
+                z = self.face_z(c[0], c[1])
+                if z is not None: c[2] = z - R * .4
+                z = self.face_z(B[0], B[1]); B[2] = (z - 3 * K) if z is not None else c[2] + R * .3
             self.bones[f'eye{N}'] = self.bones[f'lid{N}'] = ('head', tuple(c)); self.bones[f'brow{N}'] = ('head', tuple(B))
             v, f, col = ball(c, R, g, [(.01, BLACK), (pupil, BLACK), (pupil + .1, iris), (ring, iris * .8), (ring + 1, DARK), (ring + 3, DARK), (ring + 3.1, WHITE), (55, WHITE), (85, WHITE), (118, WHITE * .9)], n); x.add(v, f, col, {f'eye{N}': 1}, False)
             h = g / np.linalg.norm(g) * R + np.array([s * -.1, .26, .08]) * R; v, f, col = ball(c + h * .97, R * .13, h, [(.01, WHITE), (90, WHITE)], 6); x.add(v, f, col, {f'eye{N}': 1}, False)  # glint
@@ -108,7 +153,9 @@ class Beast:
         """Hair: each is (root side x, y, sideways, tip side x, y, sideways, half width). A small three-sided spike."""
         K = self.K
         for a, b, c, d, e, g, w in points:
-            p, q = np.array(self.P(a, b, c)), np.array(self.P(d, e, g)); ax = (q - p) / np.linalg.norm(q - p); u = np.cross(ax, [0, 0, 1.]); u /= np.linalg.norm(u) + 1e-9; v = np.cross(ax, u); m = p + (q - p) * .5
+            p, q = np.array(self.P(a, b, c)), np.array(self.P(d, e, g))
+            if self.snap and bone == 'head': p = self.onskin(p, w * K)
+            ax = (q - p) / np.linalg.norm(q - p); u = np.cross(ax, [0, 0, 1.]); u /= np.linalg.norm(u) + 1e-9; v = np.cross(ax, u); m = p + (q - p) * .5
             self.x.add([p + u * w * K, p - u * w * K, p + v * w * .6 * K, p - v * w * .6 * K, m + u * w * .8 * K, m - u * w * .8 * K, m + v * w * .5 * K, m - v * w * .5 * K, q],
                        [(0, 2, 6, 4), (2, 1, 5, 6), (1, 3, 7, 5), (3, 0, 4, 7), (4, 6, 8), (6, 5, 8), (5, 7, 8), (7, 4, 8)], [colour * .8] * 4 + [colour] * 4 + [colour * 1.15], {bone: 1} if isinstance(bone, str) else bone, False)
 

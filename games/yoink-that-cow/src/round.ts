@@ -21,6 +21,10 @@ import { CLOSE, CROWD, FUNNY, GUN, PICKUP, VIEW, WEIGHT } from './tuning.ts';
 
 type Mode = 'aim' | 'shot' | 'home' | 'hooked' | 'reel';
 /** An animal on its way to the pen or in it. */
+// A pen intruder knocks out either one catch or the whole current order.
+const intruders: Partial<Record<Kind, number>> = {
+  goat: 1, monkey: 1, bull: Infinity, polar: Infinity, lion: Infinity, trex: Infinity, keeper: Infinity,
+};
 interface Guest { a: Animal; /** The board asked for it. */ wanted: boolean; /** Counted in this order: a goat can knock it out. */ scored: boolean; leaving: boolean; size: number; /** Golden: pays five times, never wrong. */ gold?: boolean }
 interface Parts { src: RigSource[]; scene: THREE.Scene; camera: THREE.PerspectiveCamera; aim: Aim; gun: Gun; hud: Hud; puffs: Puffs; land: Field; picks: PickupsView }
 const { clamp, degToRad: rad, radToDeg: deg } = THREE.MathUtils, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
@@ -29,7 +33,7 @@ const { clamp, degToRad: rad, radToDeg: deg } = THREE.MathUtils, A = new THREE.V
 export class Game {
   readonly save = loadGame(); private fx: Effects = effects(this.save); /** Called when a new round is set up: the workshop closes. */ onRestart: () => void = () => {};
   rules = new Round(Math.random); readonly field: Animal[] = []; readonly guests: Guest[] = []; mode: Mode = 'aim'; shots = 0; pickups = new Pickups(Math.random); private gold: { a: Animal; id: number } | null = null; private glitter = 0;
-  private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
+  private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private snow = 0; private poop = 0; private boo = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
   private dir = new THREE.Vector3(); private from = new THREE.Vector3(); private flown = 0; private missed = false; private p: Parts; private torch: NightTorch;
   constructor(p: Parts) {
     this.p = p; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat) return; e.preventDefault(); if (this.p.hud.counting) this.p.hud.skip(); else this.again(); }); this.restart(); // Space: finish the sums first, then play again
@@ -41,7 +45,7 @@ export class Game {
   restart(): void {
     Animal.rule = RULE[this.place]; Animal.helmets(this.place === 'moon'); Animal.glows(this.place === 'night' || this.place === 'swamp'); this.torch.setOn(this.place === 'night'); setPlace(this.place); this.p.land.setFogWave(0);
     const { gun, hud } = this.p; for (const a of [...this.field, ...this.guests.map((g) => g.a)]) this.rest(a); this.field.length = this.guests.length = this.coming.length = 0; this.hooked = null; gun.out = gun.taut = false; this.set('aim');
-    this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start); this.shots = this.stink = this.slime = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
+    this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start, RULE[this.place].want); this.shots = this.stink = this.slime = this.snow = this.poop = this.boo = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
   }
   private set(m: Mode): void { this.mode = m; this.t = 0; }
 
@@ -64,7 +68,7 @@ export class Game {
     else if (what === 'land' || what === 'plant') {
       vary('land', 1.5 - big * 0.6, 0.6 + big * 0.4); puffs.burst(at, Math.round(8 + big * 9), this.place === 'bay' ? 0xdcf4ff : what === 'plant' ? 0x9a6b40 : 0xd2a872, 0.35 + big * 0.5, 4 + big * 4); if (a.flung || !g) return;
       this.shake = Math.max(this.shake, big * 0.6); this.freeze = 0.03; for (const o of this.guests) if (o.a !== a) o.a.startle(0.6 + big);
-      if (g.wanted) { this.right(g); if (Math.random() < FUNNY.dazed) setTimeout(() => vary('dazed'), 300); } else if (a.kind === 'goat' || a.kind === 'bull') { this.punish(a); this.rampage(a); }
+      if (g.wanted) { this.right(g); if (Math.random() < FUNNY.dazed) setTimeout(() => vary('dazed'), 300); } else if (intruders[a.kind]) { this.punish(a); this.rampage(a); }
     } else if (what === 'drop') play('thud', 1.5, 0.3);
     else if (what === 'unplant') { play('pop', 0.8); puffs.burst(at, 7, 0x8a5c34, 0.45, 6); }
     else if (what === 'penned') { if (g && !g.scored) this.leave(g); }
@@ -117,11 +121,14 @@ export class Game {
     if (this.rules.state !== 'run') return; this.rules.landed(a.kind, false); this.p.hud.streak(0); this.p.hud.float(`-${CLOCK.penalty}s`, false); this.p.hud.shakeClock(); vary('wrong');
     if (a.kind === 'skunk') { this.stink = 1; play('spray'); play('raspberry', 1, 0.8); }
     else if (a.kind === 'alien') { this.slime = 1; play('slime'); play('alien', 1.15, 0.85); }
+    else if (a.kind === 'pigeon') { this.poop = 1; play('raspberry'); play('pigeon'); }
+    else if (a.kind === 'ghost') { this.boo = 1; play('ghost'); play('theremin'); }
+    else if (a.kind === 'yeti') { this.snow = 1; play('smash', 1.3, 0.7); play('yeti', 1.1, 0.8); }
   }
-  /** Goats butt one catch out of the pen, bulls clear the lot. */
+  /** Only catches from the unfinished order can be lost. */
   private rampage(a: Animal): void {
-    const bull = a.kind === 'bull'; play(bull ? 'smash' : 'thud'); if (bull) play('strike'); play(a.kind); this.shake = bull ? 1 : 0.6;
-    for (const k of this.rules.knockOut(bull ? 99 : 1)) { const g = this.guests.find((q) => q.scored && q.a.kind === k); if (!g) continue; g.scored = false; this.p.puffs.burst(C.copy(g.a.pos).setY(1), 8, 0xd2a872, 0.8, 6); g.a.fling(); vary(`${k}Panic`, 1, 0.7); } this.p.hud.board(this.rules.order);
+    const clear = intruders[a.kind] === Infinity; play(clear ? 'smash' : 'thud'); if (a.kind === 'bull') play('strike'); play(a.kind); this.shake = clear ? 1 : 0.6;
+    for (const k of this.rules.knockOut(intruders[a.kind] ?? 0)) { const g = this.guests.find((q) => q.scored && q.a.kind === k); if (!g) continue; g.scored = false; this.p.puffs.burst(C.copy(g.a.pos).setY(1), 8, 0xd2a872, 0.8, 6); g.a.fling(); vary(`${k}Panic`, 1, 0.7); } this.p.hud.board(this.rules.order);
   }
 
   // ---------------------------------------------------------------- the shot and the yank
@@ -150,7 +157,7 @@ export class Game {
     const last = a.pull(); gun.recoil = 1.2; gun.tug = 1; this.shake = Math.max(this.shake, 0.35); this.t = 0;
     if (this.save.gun === 'moo') this.p.puffs.burst(gun.shot.position, 7, 0xfdfbf2, 0.3, 4); // the udder squirts milk
     if (!last) { vary('tug', 1 + 0.14 * (3 - a.pullsLeft)); this.p.puffs.burst(A.set(a.pos.x, groundY(a.pos.x, a.pos.z) + 0.3, a.pos.z), this.place === 'bay' ? 12 : 8, this.place === 'bay' ? 0xdcf4ff : 0xc8e08a, 0.6, 5); return true; }
-    const wanted = this.rules.yoinked(a.kind), gold = this.gold?.a === a; if (gold) { this.pickups.take(this.gold!.id); this.gold = null; } a.willSplat = !gold && !wanted && a.kind !== 'goat' && a.kind !== 'bull'; vary('creak'); this.field.splice(this.field.indexOf(a), 1); this.guests.push({ a, wanted, scored: false, leaving: false, size: 1, gold: gold && wanted }); this.coming.push({ kind: a.kind, t: 1.3 }); this.set('reel'); return true;
+    const wanted = this.rules.yoinked(a.kind), gold = this.gold?.a === a; if (gold) { this.pickups.take(this.gold!.id); this.gold = null; } a.willSplat = !gold && !wanted && !intruders[a.kind]; vary('creak'); this.field.splice(this.field.indexOf(a), 1); this.guests.push({ a, wanted, scored: false, leaving: false, size: 1, gold: gold && wanted }); this.coming.push({ kind: a.kind, t: 1.3 }); this.set('reel'); return true;
   }
   private release(): void { if (!this.hooked) return; this.hooked = null; play('pop', 1.2, 0.6); this.home(false); }
   private finish(): void {
@@ -192,7 +199,9 @@ export class Game {
     for (const a of [...this.field]) a.update(dt, this.time);
     for (const g of [...this.guests]) { g.a.update(dt, this.time); if (!g.leaving) continue; g.size -= dt * 3.5; g.a.rig.root.scale.setScalar(Math.max(0.01, g.size)); if (g.size <= 0) { this.guests.splice(this.guests.indexOf(g), 1); this.rest(g.a); } }
     for (let i = this.coming.length - 1; i >= 0; i--) if ((this.coming[i].t -= dt) <= 0) this.enter(this.coming.splice(i, 1)[0].kind, true);
-    this.stink = Math.max(0, this.stink - dt / 3.2); this.slime = Math.max(0, this.slime - dt / 2.8); this.pickupsStep(dt);
+    this.stink = Math.max(0, this.stink - dt / 3.2); this.slime = Math.max(0, this.slime - dt / 2.8); this.snow = Math.max(0, this.snow - dt / 3); this.pickupsStep(dt);
+    this.poop = Math.max(0, this.poop - dt / 2.4);
+    this.boo = Math.max(0, this.boo - dt / 1.65);
     // place-specific world events: Savanna stampedes, Dino Valley volcano quakes, Haunted Swamp rolling fog
     const rule = Animal.rule;
     if (rules.state === 'run' && (rule.stampede || rule.quake) && (this.eventIn -= dt) <= 0) {
@@ -227,7 +236,7 @@ export class Game {
     const panic = rules.state === 'run' ? clamp((10 - rules.clock) / 8, 0, 1) : 0, sh = this.shake * this.shake * rad(aim.fov) * 0.06 + panic * 0.0012 * (aim.fov / VIEW.fov);
     camera.fov = aim.fov; camera.updateProjectionMatrix(); camera.rotation.set(aim.pitch + Math.sin(T * 71) * sh, aim.yaw + Math.sin(T * 59 + 1) * sh, Math.sin(T * 47) * sh * 0.6); camera.updateMatrixWorld(); this.torch.aim(aim.sight()); land.setPanic(panic); gun.update(dt, T, aim.ptr); puffs.update(dt, camera);
 
-    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !this.hooked && rules.state !== 'over', loaded, !!w); hud.clock(rules.clock, hot); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime);
+    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !this.hooked && rules.state !== 'over', loaded, !!w); hud.clock(rules.clock, hot); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime, this.snow, this.poop, this.boo);
     if (rules.state === 'ready' && loaded) hud.say(aim.touch ? 'Drag to aim, let go to fire' : 'Hold to zoom, let go to fire'); else if (this.mode === 'hooked' && rules.right + rules.wrong < 3) hud.say(aim.touch ? 'TAP TO YOINK!' : 'CLICK TO YOINK!', true); else hud.say('');
   }
 
