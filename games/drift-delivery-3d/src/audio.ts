@@ -1,26 +1,15 @@
 /**
- * Soulful Tokyo Arcade Racing Audio Engine (Hybrid Real Samples + Physically-Modeled Web Audio DSP):
+ * Drift Delivery audio: real recordings, mixed live from the car's telemetry.
  *
- * 1. ALIVE 5-SPEED JDM TURBO ENGINE:
- *    - Simulated 5-speed sequential gearbox (1st -> 5th) with real RPM climb, shift-drop, mechanical clunk,
- *      and iconic JDM Turbo Blow-Off Valve ("psshh-stututu!") flutter on upshifts & drift entries!
- *    - Real recorded CC0 engine loops (calm / cruising / full throttle), pitch-matched and crossfaded by RPM & throttle.
- *    - Hot exhaust overrun crackles & pops on braking / lift-off!
+ * - Engine: three recorded loops (calm / cruising / full throttle), pitch-matched and crossfaded
+ *   by a simulated 5-speed gearbox. Turbo blow-off, flutter, nitro whine and boost are recorded too.
+ * - Tires: a recorded rubber scrub and a recorded squeal, looped; slip sets how much of each you
+ *   hear, the drift tier raises the squeal's pitch.
+ * - World: recorded tire roll, wind and distant city traffic, looped and shaped by speed and zone.
+ * - One-shots (crashes, scrapes, smashes, horns, pickups, rewards) are recordings with several
+ *   takes each, picked from a shuffle bag so the same take never plays twice in a row.
  *
- * 2. LIVING ZONE-AWARE TOKYO STREET SOUNDSCAPE:
- *    - Continuous asphalt tire-road rolling hum (mutes mid-air off ramps, thumps back on landing!).
- *    - Speed-reactive aerodynamic wind rush + Tokyo Bay Bridge open-air wind & rhythmic bridge expansion-joint ticks!
- *    - Warm urban Tokyo street ambiance bed (subtle city murmur in alleys/plaza, open breeze on bridge/hillside).
- *    - Stereo Doppler pass-by whoosh whenever flying past traffic cars!
- *
- * 3. NON-REPETITIVE, TACTILE FOLEY & JAPANESE-FLAVORED FEEDBACK:
- *    - Organic LFO-modulated rubber tire scrub -> progressive drift howl (zero harsh static buzz).
- *    - Real suspension thump + tire chirp on drift hop (no UI clicks!).
- *    - Metallic spark-scrape on guardrails, crunchy randomized wood/crate smashes, flame-ignition turbo snaps,
- *      continuous Nitro afterburner jet roar, and silky Japanese furin/marimba pickup chimes!
- *    - 12 unique adaptive 16-bar Japanese circuit soundtracks (City-Pop, Akiba 8-bit, Ryūkyū, Kyoto Shamisen,
- *      Shibuya Jazz, Matsuri Eurobeat, Harajuku Kawaii, Yokohama Fusion, Hakone Touge, Ginza Synthwave, Kamakura Sunset, Mt. Fuji Finale)
- *      plus anti-repeat comedy foley (cargo-specific drops, prop-specific smashes, anime startles, novelty horns & fail stings).
+ * Sources and cut points: scripts/build_engine_loops.py, build_turbo_sfx.py, build_foley_sfx.py.
  */
 
 import { audioJuice } from '../../../shared/audioJuice';
@@ -29,19 +18,7 @@ import { createCircuitMusicController, type CircuitMusicController, type Circuit
 
 type EngineLayerName = 'engine_idle' | 'engine_cruise' | 'engine_load';
 
-type SfxName =
-  | EngineLayerName
-  | 'crash'
-  | 'smash'
-  | 'whoosh'
-  | 'coin'
-  | 'chimes'
-  | 'click'
-  | 'box_drop'
-  | 'fail'
-  | TurboSfxName;
-
-/** Real turbo / blow-off / nitro recordings (Pixabay, cut by scripts/build_turbo_sfx.py). */
+/** Real turbo / blow-off / nitro recordings (cut by scripts/build_turbo_sfx.py). */
 type TurboSfxName =
   | 'turbo_pssh_1'
   | 'turbo_pssh_2'
@@ -53,6 +30,71 @@ type TurboSfxName =
 const PSSH: TurboSfxName[] = ['turbo_pssh_1', 'turbo_pssh_2'];
 const FLUTTER: TurboSfxName[] = ['turbo_flutter_1', 'turbo_flutter_2'];
 
+/** Looped recordings (cut by scripts/build_foley_sfx.py, same pre/post roll as the engine). */
+type LoopName = 'skid_squeal' | 'skid_scrub' | 'road_roll' | 'wind_loop' | 'city_amb';
+
+/** One-shot recordings (cut by scripts/build_foley_sfx.py). */
+const FOLEY_FILES = [
+  'tire_chirp_1',
+  'tire_chirp_2',
+  'tire_chirp_3',
+  'wall_hit_1',
+  'wall_hit_2',
+  'wall_hit_3',
+  'scrape_1',
+  'scrape_2',
+  'crash_big_1',
+  'crash_big_2',
+  'wood_smash_1',
+  'wood_smash_2',
+  'wood_smash_3',
+  'wood_smash_4',
+  'cone_hit_1',
+  'cone_hit_2',
+  'splat',
+  'box_drop_1',
+  'box_drop_2',
+  'box_drop_3',
+  'duck_squeak',
+  'piano_crash',
+  'land_thump',
+  'exhaust_pop',
+  'horn_1',
+  'horn_2',
+  'horn_3',
+  'horn_4',
+  'pass_by_1',
+  'pass_by_2',
+  'coin',
+  'nitro_pickup',
+  'tier_up',
+  'whoosh',
+  'taiko',
+  'wood_clack',
+  'finish',
+  'contract_done',
+  'upgrade',
+  'fail_1',
+  'fail_2',
+] as const;
+type FoleyName = (typeof FOLEY_FILES)[number];
+
+type SfxName = EngineLayerName | TurboSfxName | LoopName | FoleyName;
+
+/** Takes of the same event; one is picked per play, never the same twice in a row. */
+const TAKES = {
+  chirp: ['tire_chirp_1', 'tire_chirp_2', 'tire_chirp_3'],
+  wallHit: ['wall_hit_1', 'wall_hit_2', 'wall_hit_3'],
+  scrape: ['scrape_1', 'scrape_2'],
+  crashBig: ['crash_big_1', 'crash_big_2'],
+  wood: ['wood_smash_1', 'wood_smash_2', 'wood_smash_3', 'wood_smash_4'],
+  cone: ['cone_hit_1', 'cone_hit_2'],
+  boxDrop: ['box_drop_1', 'box_drop_2', 'box_drop_3'],
+  horn: ['horn_1', 'horn_2', 'horn_3', 'horn_4'],
+  passBy: ['pass_by_1', 'pass_by_2'],
+  fail: ['fail_1', 'fail_2'],
+} satisfies Record<string, FoleyName[]>;
+
 /**
  * Real recorded engine loops (CC0 field recordings, cut by scripts/build_engine_loops.py).
  * f0 = each loop's measured firing tone, so every layer is played at the SAME pitch and
@@ -63,21 +105,22 @@ const ENGINE_LAYERS: { name: EngineLayerName; f0: number }[] = [
   { name: 'engine_cruise', f0: 64.2 },
   { name: 'engine_load', f0: 69.2 },
 ];
-/** Seconds of pre/post-roll around each loop file (matches PAD in build_engine_loops.py). */
+/** Seconds of pre/post-roll around each loop file (matches PAD in the build scripts). */
 const ENGINE_LOOP_PAD = 0.12;
+
+/** Each loop's tone filter: type and starting cutoff (moved live in updateDriving). */
+const LOOP_SETUP: [LoopName, BiquadFilterType, number][] = [
+  ['skid_squeal', 'lowpass', 9000],
+  ['skid_scrub', 'lowpass', 5000],
+  ['road_roll', 'lowpass', 1400],
+  ['wind_loop', 'lowpass', 2000],
+  ['city_amb', 'lowpass', 4000],
+];
 
 const SFX_FILES: SfxName[] = [
   'engine_idle',
   'engine_cruise',
   'engine_load',
-  'crash',
-  'smash',
-  'whoosh',
-  'coin',
-  'chimes',
-  'click',
-  'box_drop',
-  'fail',
   'turbo_pssh_1',
   'turbo_pssh_2',
   'turbo_flutter_1',
@@ -85,7 +128,14 @@ const SFX_FILES: SfxName[] = [
   'nitro_start',
   'nitro_loop',
   'boost_kick',
+  ...LOOP_SETUP.map(([name]) => name),
+  ...FOLEY_FILES,
 ];
+
+const smoothstep = (v: number, a: number, b: number): number => {
+  const u = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
 
 export interface DrivingTelemetry {
   speed: number;
@@ -105,6 +155,12 @@ export interface DrivingTelemetry {
   dt: number;
 }
 
+interface LoopRig {
+  src: AudioBufferSourceNode;
+  filter: BiquadFilterNode;
+  gain: GainNode;
+}
+
 export class DriftAudio {
   private readonly buffers = new Map<SfxName, AudioBuffer>();
   private readonly musicCtrl: CircuitMusicController = createCircuitMusicController();
@@ -112,15 +168,10 @@ export class DriftAudio {
   private readonly lastVariant = new Map<string, number>();
   private loadingStarted = false;
   private musicStarted = false;
-  private continuousStarted = false;
   private pedReactCooldown = 0;
   private smashFunCooldown = 0;
 
-  // Shared procedural noise buffers
-  private pinkNoiseBuf: AudioBuffer | null = null;
-  private whiteNoiseBuf: AudioBuffer | null = null;
-
-  // 1. Recorded engine: three pitch-matched loops crossfaded by RPM and throttle
+  // Recorded engine: three pitch-matched loops crossfaded by RPM and throttle
   private engLayers: { src: AudioBufferSourceNode; gain: GainNode; f0: number }[] = [];
   private engFilter: BiquadFilterNode | null = null;
   private engineSampleActive = false;
@@ -130,25 +181,8 @@ export class DriftAudio {
   private nitroFilter: BiquadFilterNode | null = null;
   private nitroGain: GainNode | null = null;
 
-  // 2. Organic Multi-Formant Tire Scrub & Drift Howl (with LFO texture!)
-  private skidSrc: AudioBufferSourceNode | null = null;
-  private skidF1: BiquadFilterNode | null = null;
-  private skidF2: BiquadFilterNode | null = null;
-  private skidGain: GainNode | null = null;
-  private skidLfo: OscillatorNode | null = null;
-
-  // 3. Living Street Soundscape: Asphalt Rolling Hum + Wind Rush + Urban Tokyo Ambience
-  private roadSrc: AudioBufferSourceNode | null = null;
-  private roadFilter: BiquadFilterNode | null = null;
-  private roadGain: GainNode | null = null;
-
-  private windSrc: AudioBufferSourceNode | null = null;
-  private windFilter: BiquadFilterNode | null = null;
-  private windGain: GainNode | null = null;
-
-  private citySrc: AudioBufferSourceNode | null = null;
-  private cityFilter: BiquadFilterNode | null = null;
-  private cityGain: GainNode | null = null;
+  // Tires, road, wind and city: recorded loops, silent until updateDriving opens them
+  private readonly loops = new Map<LoopName, LoopRig>();
 
   // Simulated 5-speed transmission & stateful foley trackers
   private currentGear = 1;
@@ -177,10 +211,9 @@ export class DriftAudio {
       audioJuice.setMusicIntensity(0.18);
     }
     this.preloadSamples();
-    this.ensureContinuousRigs();
   }
 
-  /** Anti-repeat shuffle-bag picker: guarantees the same comedy/foley variant NEVER plays twice in a row! */
+  /** Anti-repeat shuffle-bag picker: the same variant never plays twice in a row. */
   private pickVariant(category: string, count: number): number {
     if (count <= 1) return 0;
     let bag = this.variantBags.get(category);
@@ -204,37 +237,6 @@ export class DriftAudio {
     const chosen = bag.pop()!;
     this.lastVariant.set(category, chosen);
     return chosen;
-  }
-
-  private getPinkNoise(ctx: AudioContext): AudioBuffer {
-    if (this.pinkNoiseBuf) return this.pinkNoiseBuf;
-    const len = Math.floor(ctx.sampleRate * 3.0);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
-    let b3 = 0;
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.99765 * b0 + w * 0.099046;
-      b1 = 0.963 * b1 + w * 0.2965164;
-      b2 = 0.57 * b2 + w * 1.0526913;
-      b3 = 0.1848 * w;
-      d[i] = (b0 + b1 + b2 + b3) * 0.14;
-    }
-    this.pinkNoiseBuf = buf;
-    return buf;
-  }
-
-  private getWhiteNoise(ctx: AudioContext): AudioBuffer {
-    if (this.whiteNoiseBuf) return this.whiteNoiseBuf;
-    const len = Math.floor(ctx.sampleRate * 1.5);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.whiteNoiseBuf = buf;
-    return buf;
   }
 
   private preloadSamples(): void {
@@ -297,111 +299,40 @@ export class DriftAudio {
     for (const l of this.engLayers) l.gain.gain.setTargetAtTime(0.0001, now, tau);
   }
 
-  private ensureContinuousRigs(): void {
-    if (this.continuousStarted) return;
+  /** Starts each recorded loop (silent) as soon as its file has loaded. */
+  private tryStartLoops(): void {
+    if (this.loops.size === LOOP_SETUP.length) return;
     const graph = audioJuice.getGraph();
     if (!graph) return;
     const { ctx, sfx } = graph;
-    const pink = this.getPinkNoise(ctx);
-
-    // (The old synthesized sawtooth "exhaust" and sine turbo whine were removed: they made the
-    //  engine sound like a machine. The engine is now only the recorded loops above.)
-
-    // C. Nitro: started by tryStartNitroLoop() once its recording has loaded.
-
-    // D. Organic LFO-Modulated Multi-Formant Rubber Tire Scrub & Drift Howl
-    const sSrc = ctx.createBufferSource();
-    sSrc.buffer = pink;
-    sSrc.loop = true;
-
-    const sf1 = ctx.createBiquadFilter();
-    sf1.type = 'bandpass';
-    sf1.frequency.value = 820;
-    sf1.Q.value = 5.5;
-
-    const sf2 = ctx.createBiquadFilter();
-    sf2.type = 'bandpass';
-    sf2.frequency.value = 1580;
-    sf2.Q.value = 7.2;
-
-    // Subtle organic asphalt vibration LFO so tire screech breathes instead of buzzing like a static tone!
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.value = 17;
-    const lfoDepth = ctx.createGain();
-    lfoDepth.gain.value = 95;
-    lfo.connect(lfoDepth);
-    lfoDepth.connect(sf1.frequency);
-    lfoDepth.connect(sf2.frequency);
-    lfo.start();
-
-    const sGain = ctx.createGain();
-    sGain.gain.value = 0.0001;
-
-    sSrc.connect(sf1);
-    sSrc.connect(sf2);
-    sf1.connect(sGain);
-    sf2.connect(sGain);
-    sGain.connect(sfx);
-    sSrc.start();
-
-    this.skidSrc = sSrc;
-    this.skidF1 = sf1;
-    this.skidF2 = sf2;
-    this.skidGain = sGain;
-    this.skidLfo = lfo;
-
-    // E. Rolling Asphalt Road Tire Hum (grounded contact texture!)
-    const rSrc = ctx.createBufferSource();
-    rSrc.buffer = pink;
-    rSrc.loop = true;
-    const rFilt = ctx.createBiquadFilter();
-    rFilt.type = 'bandpass';
-    rFilt.frequency.value = 210;
-    rFilt.Q.value = 0.85;
-    const rGain = ctx.createGain();
-    rGain.gain.value = 0.0001;
-    rSrc.connect(rFilt).connect(rGain).connect(sfx);
-    rSrc.start();
-    this.roadSrc = rSrc;
-    this.roadFilter = rFilt;
-    this.roadGain = rGain;
-
-    // F. Speed-Reactive Aerodynamic Wind Rush
-    const wSrc = ctx.createBufferSource();
-    wSrc.buffer = pink;
-    wSrc.loop = true;
-    const wFilt = ctx.createBiquadFilter();
-    wFilt.type = 'bandpass';
-    wFilt.frequency.value = 460;
-    wFilt.Q.value = 0.9;
-    const wGain = ctx.createGain();
-    wGain.gain.value = 0.0001;
-    wSrc.connect(wFilt).connect(wGain).connect(sfx);
-    wSrc.start();
-    this.windSrc = wSrc;
-    this.windFilter = wFilt;
-    this.windGain = wGain;
-
-    // G. Living Tokyo Street Ambience Wash (subtle city air / distant avenue life!)
-    const cSrc = ctx.createBufferSource();
-    cSrc.buffer = pink;
-    cSrc.loop = true;
-    const cFilt = ctx.createBiquadFilter();
-    cFilt.type = 'lowpass';
-    cFilt.frequency.value = 420;
-    const cGain = ctx.createGain();
-    cGain.gain.value = 0.0001;
-    cSrc.connect(cFilt).connect(cGain).connect(sfx);
-    cSrc.start();
-    this.citySrc = cSrc;
-    this.cityFilter = cFilt;
-    this.cityGain = cGain;
-
-    this.continuousStarted = true;
+    for (const [name, type, freq] of LOOP_SETUP) {
+      if (this.loops.has(name)) continue;
+      const buf = this.buffers.get(name);
+      if (!buf) continue;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.loopStart = ENGINE_LOOP_PAD;
+      src.loopEnd = buf.duration - ENGINE_LOOP_PAD;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = freq;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(filter).connect(gain).connect(sfx);
+      src.start(0, ENGINE_LOOP_PAD + Math.random() * (buf.duration - 3 * ENGINE_LOOP_PAD));
+      this.loops.set(name, { src, filter, gain });
+    }
   }
 
-  private playBuffer(name: SfxName, volume = 0.7, rate = 1.0, detuneJitter = 0.04, lowpassHz = 0): boolean {
+  private muteLoops(now: number, except?: LoopName): void {
+    for (const [name, rig] of this.loops) {
+      if (name !== except) rig.gain.gain.setTargetAtTime(0.0001, now, name.startsWith('skid') ? 0.04 : 0.08);
+    }
+  }
+
+  /** Plays a recording. delay in seconds; pan -1 (left) .. 1 (right). */
+  private playBuffer(name: SfxName, volume = 0.7, rate = 1.0, detuneJitter = 0.04, lowpassHz = 0, pan = 0, delay = 0): boolean {
     const buf = this.buffers.get(name);
     const graph = audioJuice.getGraph();
     if (!buf || !graph) return false;
@@ -412,19 +343,30 @@ export class DriftAudio {
     const jitter = 1 + (Math.random() * 2 - 1) * detuneJitter;
     src.playbackRate.value = Math.max(0.4, Math.min(2.6, rate * jitter));
 
-    const g = ctx.createGain();
-    g.gain.value = volume;
-
+    let node: AudioNode = src;
     if (lowpassHz > 0) {
       const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = lowpassHz;
-      src.connect(f).connect(g).connect(sfx);
-    } else {
-      src.connect(g).connect(sfx);
+      node = node.connect(f);
     }
-    src.start();
+    const g = ctx.createGain();
+    g.gain.value = volume;
+    node = node.connect(g);
+    if (pan !== 0 && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+      node = node.connect(p);
+    }
+    node.connect(sfx);
+    src.start(ctx.currentTime + Math.max(0, delay));
     return true;
+  }
+
+  /** Plays one take of an event (see TAKES). */
+  private playTake(group: keyof typeof TAKES, volume: number, rate = 1, jitter = 0.05, lowpassHz = 0, pan = 0, delay = 0): void {
+    const takes = TAKES[group];
+    this.playBuffer(takes[this.pickVariant(group, takes.length)], volume, rate, jitter, lowpassHz, pan, delay);
   }
 
   public setMuted(muted: boolean): void {
@@ -455,15 +397,9 @@ export class DriftAudio {
     const graph = audioJuice.getGraph();
     if (!graph) return;
     const now = graph.ctx.currentTime;
-    const mute = (g: GainNode | null, tau = 0.06) => {
-      if (g) g.gain.setTargetAtTime(0.0001, now, tau);
-    };
     this.muteEngine(now);
-    mute(this.nitroGain);
-    mute(this.skidGain, 0.04);
-    mute(this.roadGain);
-    mute(this.windGain);
-    mute(this.cityGain, 0.12);
+    if (this.nitroGain) this.nitroGain.gain.setTargetAtTime(0.0001, now, 0.06);
+    this.muteLoops(now);
     this.currentGear = 1;
     this.prevSpeed = 0;
   }
@@ -492,30 +428,25 @@ export class DriftAudio {
     this.nitroGain = gain;
   }
 
-  /** Continuous real-time racing vehicle + living Tokyo street telemetry update! */
+  /** Called every frame with the car's state. */
   public updateDriving(t: DrivingTelemetry): void {
     this.tryStartEngineLoops();
     this.tryStartNitroLoop();
-    this.ensureContinuousRigs();
+    this.tryStartLoops();
 
     const graph = audioJuice.getGraph();
     if (!graph) return;
     const now = graph.ctx.currentTime;
+    const city = this.loops.get('city_amb');
 
-    // Gentle living city air even on the street title screen (silenced inside indoor Garage!)
+    // Menus: only the distant city (inside the garage, barely).
     if (!t.active) {
-      const mute = (g: GainNode | null, tau = 0.06) => {
-        if (g) g.gain.setTargetAtTime(0.0001, now, tau);
-      };
       this.muteEngine(now);
-      mute(this.nitroGain);
-      mute(this.skidGain, 0.04);
-      mute(this.roadGain);
-      mute(this.windGain);
-
-      if (this.cityGain && this.cityFilter) {
-        this.cityGain.gain.setTargetAtTime(t.inStreetMenu ? 0.042 : 0.015, now, 0.18);
-        this.cityFilter.frequency.setTargetAtTime(t.inStreetMenu ? 420 : 240, now, 0.18);
+      if (this.nitroGain) this.nitroGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      this.muteLoops(now, 'city_amb');
+      if (city) {
+        city.gain.gain.setTargetAtTime(t.inStreetMenu ? 0.09 : 0.025, now, 0.25);
+        city.filter.frequency.setTargetAtTime(t.inStreetMenu ? 4000 : 700, now, 0.25);
       }
       if (t.menuMusic) {
         // Drums + bass + riff, no soaring lead: the song is clearly playing, the drive still lifts it.
@@ -595,13 +526,9 @@ export class DriftAudio {
       const boosting = t.isUsingNitro || t.boostTimer > 0;
       const toneHz = 46 + this.smoothRpm * 54 + (this.currentGear - 1) * 2.5 + (boosting ? 4 : 0);
       const rpmPos = Math.min(1, Math.max(0, (toneHz - 46) / 60));
-      const smooth = (v: number, a: number, b: number) => {
-        const u = Math.min(1, Math.max(0, (v - a) / (b - a)));
-        return u * u * (3 - 2 * u);
-      };
       // Layer weights: calm at low RPM, cruising above it, full-throttle loop under load.
-      const loadW = smooth(throttleLoad, 0.5, 0.95) * (0.5 + 0.5 * rpmPos);
-      const idleW = (1 - smooth(rpmPos, 0.1, 0.45)) * (1 - loadW * 0.8);
+      const loadW = smoothstep(throttleLoad, 0.5, 0.95) * (0.5 + 0.5 * rpmPos);
+      const idleW = (1 - smoothstep(rpmPos, 0.1, 0.45)) * (1 - loadW * 0.8);
       const cruiseW = Math.max(0.05, 1 - idleW) * (1 - loadW * 0.55);
       const weights = [idleW, cruiseW, loadW];
       const sum = weights.reduce((a, b) => a + b, 0) + 1e-6;
@@ -621,26 +548,34 @@ export class DriftAudio {
       this.nitroSrc.playbackRate.setTargetAtTime(0.9 + Math.min(1, spdRatio) * 0.22, now, 0.15);
     }
 
-    // === 2. PROGRESSIVE TIRE SCRUB -> ORGANIC DRIFT HOWL ===
-    if (this.skidGain && this.skidF1 && this.skidF2) {
-      const slipDrive =
-        !t.airborn && t.speed > 10 && (t.isDrifting || t.slipMagnitude > 0.14)
-          ? Math.min(1, 0.22 + t.slipMagnitude * 1.75)
-          : 0;
-      this.skidGain.gain.setTargetAtTime(slipDrive > 0 ? 0.035 + slipDrive * 0.125 : 0.0001, now, 0.045);
-      this.skidF1.frequency.setTargetAtTime(760 + slipDrive * 290 + t.driftTier * 70, now, 0.05);
-      this.skidF2.frequency.setTargetAtTime(1480 + slipDrive * 460 + t.driftTier * 120, now, 0.05);
+    // === 2. TIRES: recorded scrub for light slides, recorded squeal for the drift itself ===
+    const slip =
+      !t.airborn && t.speed > 10 && (t.isDrifting || t.slipMagnitude > 0.14) ? Math.min(1, 0.22 + t.slipMagnitude * 1.75) : 0;
+    const speedF = Math.min(1, t.speed / 30);
+    const scrub = this.loops.get('skid_scrub');
+    if (scrub) {
+      scrub.gain.gain.setTargetAtTime(slip > 0 ? (0.05 + slip * 0.17) * (0.6 + 0.4 * speedF) : 0.0001, now, slip > 0 ? 0.035 : 0.06);
+      scrub.src.playbackRate.setTargetAtTime(0.86 + slip * 0.18, now, 0.08);
+      scrub.filter.frequency.setTargetAtTime(2600 + slip * 6000, now, 0.08);
+    }
+    const squeal = this.loops.get('skid_squeal');
+    if (squeal) {
+      const howl = smoothstep(slip, 0.3, 0.85) * (t.isDrifting ? 1 : 0.55);
+      const vol = Math.min(0.5, (0.22 + t.driftTier * 0.07) * howl * (0.55 + 0.45 * speedF));
+      squeal.gain.gain.setTargetAtTime(howl > 0.01 ? vol : 0.0001, now, howl > 0.01 ? 0.05 : 0.07);
+      // Each drift tier lifts the squeal a step, so you hear the charge building.
+      squeal.src.playbackRate.setTargetAtTime(0.9 + slip * 0.08 + t.driftTier * 0.045, now, 0.1);
     }
 
-    // === 3. LIVING STREET SOUNDSCAPE: ROAD CONTACT + WIND RUSH + ZONE AMBIENCE ===
-    // Asphalt tire rolling hum (cuts out cleanly mid-air off ramps!)
-    if (this.roadGain && this.roadFilter) {
-      const roadVol = t.airborn ? 0.0001 : Math.min(0.08, 0.015 + spdRatio * 0.06);
-      this.roadGain.gain.setTargetAtTime(roadVol, now, 0.06);
-      this.roadFilter.frequency.setTargetAtTime(160 + spdRatio * 290 + (t.zone === 'bridge' ? 85 : 0), now, 0.08);
+    // === 3. ROAD, WIND, CITY ===
+    const road = this.loops.get('road_roll');
+    if (road) {
+      road.gain.gain.setTargetAtTime(t.airborn ? 0.0001 : 0.07 + Math.min(1, spdRatio) * 0.16, now, t.airborn ? 0.04 : 0.08);
+      road.src.playbackRate.setTargetAtTime(0.7 + Math.min(1.2, spdRatio) * 0.55, now, 0.12);
+      road.filter.frequency.setTargetAtTime(900 + spdRatio * 2200 + (t.zone === 'bridge' ? 400 : 0), now, 0.1);
     }
 
-    // Rhythmic Tokyo Bay Suspension Bridge deck expansion-joint "ka-thunk" ticks!
+    // Bridge deck expansion joints: a double "ka-thunk" every 22 m.
     if (t.zone === 'bridge' && !t.airborn && t.speed > 14) {
       this.bridgeJointAccum += t.speed * dt;
       if (this.bridgeJointAccum >= 22) {
@@ -649,20 +584,19 @@ export class DriftAudio {
       }
     }
 
-    // Quadratic aerodynamic wind rush (opens up on Bridge & Nitro!)
-    if (this.windGain && this.windFilter) {
-      const windZoneMult = t.zone === 'bridge' ? 1.55 : t.zone === 'hillside' ? 1.2 : 0.85;
-      // Kept low: loud filtered noise is what made the old mix sound like a vacuum cleaner.
-      const windVol = Math.min(0.08, Math.pow(spdRatio, 1.8) * 0.045 * windZoneMult + (t.isUsingNitro ? 0.02 : 0));
-      this.windGain.gain.setTargetAtTime(windVol, now, 0.09);
-      this.windFilter.frequency.setTargetAtTime(340 + spdRatio * 1350 + (t.zone === 'bridge' ? 350 : 0), now, 0.1);
+    const wind = this.loops.get('wind_loop');
+    if (wind) {
+      const zoneMult = t.zone === 'bridge' ? 1.5 : t.zone === 'hillside' ? 1.2 : 0.85;
+      const windVol = Math.min(0.32, Math.pow(Math.min(1.3, spdRatio), 1.6) * 0.2 * zoneMult + (t.isUsingNitro ? 0.05 : 0) + (t.airborn ? 0.06 : 0));
+      wind.gain.gain.setTargetAtTime(Math.max(0.0001, windVol), now, 0.12);
+      wind.src.playbackRate.setTargetAtTime(0.85 + Math.min(1.2, spdRatio) * 0.3, now, 0.2);
+      wind.filter.frequency.setTargetAtTime(1100 + spdRatio * 4200 + (t.zone === 'bridge' ? 600 : 0), now, 0.15);
     }
 
-    // Living urban Tokyo street wash (warmer in dense alleys & market plazas)
-    if (this.cityGain && this.cityFilter) {
+    if (city) {
       const isUrban = t.zone === 'alley' || t.zone === 'plaza';
-      this.cityGain.gain.setTargetAtTime(isUrban ? 0.068 : 0.038, now, 0.25);
-      this.cityFilter.frequency.setTargetAtTime(isUrban ? 520 : 340, now, 0.25);
+      city.gain.gain.setTargetAtTime(isUrban ? 0.11 : 0.065, now, 0.4);
+      city.filter.frequency.setTargetAtTime(isUrban ? 5000 : 2400, now, 0.4);
     }
 
     const intensity = Math.min(1, 0.3 + spdRatio * 0.38 + (t.isDrifting ? 0.24 : 0) + (t.boostTimer > 0 || t.isUsingNitro ? 0.3 : 0));
@@ -670,14 +604,13 @@ export class DriftAudio {
     audioJuice.setMusicFocus(t.boostTimer > 0 || t.isUsingNitro || t.driftTier === 3 ? 'fever' : 'play');
   }
 
-  /** Mechanical sequential gearbox thump + JDM Turbo Blow-Off Valve! */
+  /** Low gearbox thump, plus the blow-off valve on upshifts. */
   private playGearShift(isUp: boolean, underBoost: boolean): void {
     const graph = audioJuice.getGraph();
     if (!graph) return;
     const { ctx, sfx } = graph;
     const now = ctx.currentTime;
 
-    // Punchy low mechanical shift thump
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(isUp ? 145 : 110, now);
@@ -706,866 +639,207 @@ export class DriftAudio {
     }
   }
 
-  /** Hot JDM Exhaust Overrun Pops & Crackles! */
+  /** Exhaust backfire pops on lift-off, each a little different. */
   private playExhaustPop(count = 2): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const white = this.getWhiteNoise(ctx);
-
+    let delay = 0;
     for (let i = 0; i < count; i++) {
-      const off = i * (0.06 + Math.random() * 0.055);
-      const src = ctx.createBufferSource();
-      src.buffer = white;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'bandpass';
-      lp.frequency.value = 260 + Math.random() * 240;
-      lp.Q.value = 1.6;
-
-      const g = ctx.createGain();
-      const peak = 0.14 + Math.random() * 0.09;
-      g.gain.setValueAtTime(peak, now + off);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.045);
-
-      src.connect(lp).connect(g).connect(sfx);
-      src.start(now + off);
-      src.stop(now + off + 0.055);
+      this.playBuffer('exhaust_pop', 0.2 + Math.random() * 0.12, 0.95 + Math.random() * 0.35, 0.02, 3200, 0, delay);
+      delay += 0.07 + Math.random() * 0.06;
     }
   }
 
-  /** Subtle double-axle concrete expansion joint "ka-thunk" on the Tokyo Bay Bridge! */
+  /** Bridge deck expansion joint: front axle, then rear. */
   private playBridgeJointTick(intensity: number): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    for (const off of [0, 0.065]) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(105, now + off);
-      osc.frequency.exponentialRampToValueAtTime(42, now + off + 0.04);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.09 * intensity, now + off);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.045);
-      osc.connect(g).connect(sfx);
-      osc.start(now + off);
-      osc.stop(now + off + 0.05);
+    for (const delay of [0, 0.065]) {
+      this.playBuffer('land_thump', 0.16 * intensity, 1.25, 0.06, 900, 0, delay);
     }
   }
 
-  /** Helper: Comedy rubber BOING / spring wobble! */
-  private playCartoonBoing(baseHz = 165, peakMult = 2.4, vol = 0.16, dur = 0.24): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(baseHz, now);
-    osc.frequency.exponentialRampToValueAtTime(baseHz * peakMult, now + dur * 0.35);
-    osc.frequency.exponentialRampToValueAtTime(baseHz * 1.15, now + dur * 0.65);
-    osc.frequency.exponentialRampToValueAtTime(baseHz * 1.65, now + dur);
-
-    // Wobbly spring vibrato
-    const vib = ctx.createOscillator();
-    vib.frequency.value = 26;
-    const vg = ctx.createGain();
-    vg.gain.value = baseHz * 0.28;
-    vib.connect(vg).connect(osc.frequency);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-    osc.connect(g).connect(sfx);
-    osc.start(now);
-    vib.start(now);
-    osc.stop(now + dur + 0.02);
-    vib.stop(now + dur + 0.02);
-  }
-
-  /** Helper: Cartoon Slide-Whistle (up for jumps/clutch, down for drops/fails!) */
-  private playSlideWhistle(startHz: number, endHz: number, dur = 0.28, vol = 0.12): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(startHz, now);
-    osc.frequency.exponentialRampToValueAtTime(endHz, now + dur);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.02);
-    g.gain.setValueAtTime(vol * 0.82, now + dur * 0.72);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-    osc.connect(g).connect(sfx);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-  }
-
-  /** Helper: Japanese Comedy Kabuki Tsuzumi ("PON!") / Wooden Hyōshigi Clack! */
-  private playKabukiAccent(kind: 'pon' | 'clack'): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
+  /** Japanese accents: wooden clappers ("clack") or a taiko hit ("pon"). */
+  private playKabukiAccent(kind: 'pon' | 'clack', volume = 1): void {
     if (kind === 'pon') {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(215, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.055);
-      osc.frequency.exponentialRampToValueAtTime(190, now + 0.16);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.24, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.21);
+      this.playBuffer('taiko', 0.42 * volume, 1.15, 0.03);
     } else {
-      // Twin crisp hardwood clack-clack!
-      for (const off of [0, 0.085]) {
-        for (const hz of [2080, 2920]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(hz * (0.97 + Math.random() * 0.06), now + off);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0.11, now + off);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.042);
-          osc.connect(g).connect(sfx);
-          osc.start(now + off);
-          osc.stop(now + off + 0.048);
-        }
-      }
+      this.playBuffer('wood_clack', 0.4 * volume, 1.0, 0.04);
+      this.playBuffer('wood_clack', 0.34 * volume, 1.08, 0.04, 0, 0, 0.085);
     }
   }
 
-  /** Helper: Nasal Formant Rubber Duck QUACK ("QUAAACK-quack!") */
-  private playDuckQuack(count = 2): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    for (let i = 0; i < count; i++) {
-      const t0 = now + i * 0.14;
-      const dur = i === 0 ? 0.12 : 0.095;
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      const base = (310 + Math.random() * 45) * (i === 1 ? 1.12 : 1.0);
-      osc.frequency.setValueAtTime(base * 1.18, t0);
-      osc.frequency.exponentialRampToValueAtTime(base * 0.84, t0 + dur);
+  private playFailSting(): void {
+    this.playTake('fail', 0.5, 1, 0.02);
+  }
 
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1450, t0);
-      bp.frequency.exponentialRampToValueAtTime(720, t0 + dur);
-      bp.Q.value = 5.5;
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.24, t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-      osc.connect(bp).connect(g).connect(sfx);
-      osc.start(t0);
-      osc.stop(t0 + dur + 0.02);
+  /** Cargo-specific extra when cargo hits the road. */
+  private playCargoAccent(cargoKind: CargoDef['kind'], volume = 1): void {
+    if (cargoKind === 'ducks') {
+      this.playBuffer('duck_squeak', 0.4 * volume, 1.0, 0.1);
+      this.playBuffer('duck_squeak', 0.3 * volume, 1.15, 0.1, 0, 0.2, 0.16);
+    } else if (cargoKind === 'piano') {
+      this.playBuffer('piano_crash', 0.42 * volume, 1.0, 0.04);
+    } else if (cargoKind === 'cake') {
+      this.playBuffer('splat', 0.45 * volume, 1.0, 0.08);
     }
   }
 
-  /** Helper: Hilarious Chaotic Grand Piano Key-Slam Crash! */
-  private playPianoCrash(): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const notes = [48, 51, 55, 61, 66, 70, 75, 83];
-    notes.forEach((m, idx) => {
-      const t0 = now + (idx % 3) * 0.014;
-      const osc = ctx.createOscillator();
-      osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
-      const hz = 440 * Math.pow(2, (m - 69) / 12) * (0.98 + Math.random() * 0.04);
-      osc.frequency.setValueAtTime(hz, t0);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(2800, t0);
-      lp.frequency.exponentialRampToValueAtTime(420, t0 + 0.42);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.085, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
-      osc.connect(lp).connect(g).connect(sfx);
-      osc.start(t0);
-      osc.stop(t0 + 0.48);
-    });
-  }
-
-  /** Helper: Non-repeating Japanese Comedy Fail Sting (4 funny endings!) */
-  private playComedyFailSting(): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const v = this.pickVariant('failSting', 4);
-
-    if (v === 0) {
-      // Classic cartoon "Wah-Wah-Waaaah!" sad brass trombone slide!
-      const notes = [
-        { hz: 311.1, off: 0.06, dur: 0.22 },
-        { hz: 293.7, off: 0.3, dur: 0.22 },
-        { hz: 277.2, off: 0.54, dur: 0.22 },
-        { hz: 261.6, off: 0.78, dur: 0.62 },
-      ];
-      notes.forEach((n, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(n.hz, now + n.off);
-        if (idx === 3) {
-          osc.frequency.exponentialRampToValueAtTime(n.hz * 0.86, now + n.off + n.dur);
-        }
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 1150;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, now + n.off);
-        g.gain.linearRampToValueAtTime(0.14, now + n.off + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + n.off + n.dur);
-        osc.connect(lp).connect(g).connect(sfx);
-        osc.start(now + n.off);
-        osc.stop(now + n.off + n.dur + 0.02);
-      });
-    } else if (v === 1) {
-      // Falling cartoon slide-whistle "Wheeeeee-oooh!" + hollow BONK!
-      this.playSlideWhistle(1150, 210, 0.55, 0.14);
-      window.setTimeout(() => this.playCartoonBoing(140, 1.9, 0.2, 0.2), 540);
-    } else if (v === 2) {
-      // Comedic Japanese Kabuki "IYO~O... PON!" drum fail
-      this.playKabukiAccent('clack');
-      window.setTimeout(() => this.playKabukiAccent('pon'), 210);
-      window.setTimeout(() => this.playSlideWhistle(440, 195, 0.32, 0.11), 360);
-    } else {
-      // Tumbling wooden xylophone slip-on-banana-peel cascade!
-      const xyl = [784, 740, 659, 587, 523, 440, 349, 293];
-      xyl.forEach((hz, i) => {
-        const t0 = now + 0.08 + i * 0.065;
-        const osc = ctx.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(hz, t0);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.13, t0);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
-        osc.connect(g).connect(sfx);
-        osc.start(t0);
-        osc.stop(t0 + 0.12);
-      });
-    }
-  }
-
-  /** Tactile, Non-Repetitive Mario Kart Drift Hop (3 rotating bouncy/springy variants!) */
+  /** Drift hop: suspension thump plus a tire chirp as the rear breaks loose. */
   public playDriftHop(): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const v = this.pickVariant('hop', 3);
-
-    if (v === 0) {
-      // Playful bouncy spring hop + quick tire chirp
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(98, now);
-      osc.frequency.exponentialRampToValueAtTime(225, now + 0.055);
-      osc.frequency.exponentialRampToValueAtTime(84, now + 0.12);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    } else if (v === 1) {
-      // Crisp pneumatic pop-hop
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.exponentialRampToValueAtTime(290, now + 0.048);
-      osc.frequency.exponentialRampToValueAtTime(115, now + 0.11);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.16, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.13);
-    } else {
-      // Cheeky mini rubbery boing-chirp!
-      this.playCartoonBoing(145, 1.85, 0.12, 0.13);
-    }
-
-    // Quick rubber chirp as tires break traction (randomized frequency so never identical!)
-    const src = ctx.createBufferSource();
-    src.buffer = this.getPinkNoise(ctx);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1120 + Math.random() * 340, now);
-    bp.Q.value = 5.5;
-    const cg = ctx.createGain();
-    cg.gain.setValueAtTime(0.085, now);
-    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-    src.connect(bp).connect(cg).connect(sfx);
-    src.start(now);
-    src.stop(now + 0.085);
+    this.playBuffer('land_thump', 0.32, 1.1 + Math.random() * 0.2, 0.04, 1500);
+    this.playTake('chirp', 0.3, 1.0, 0.08);
   }
 
-  /** Smooth Japanese harmonic turbo-charge shimmer synced to active song's scale! */
+  /** Drift charge reached a new tier: a rising reward sound, one step higher per tier. */
   public playDriftTier(tier: 1 | 2 | 3): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const song = this.musicCtrl.getCurrentSong();
-    const degBase = tier === 3 ? 7 : tier === 2 ? 4 : 2;
-    const degs = tier === 3 ? [degBase, degBase + 2, degBase + 4] : [degBase, degBase + 3];
-
-    degs.forEach((d, i) => {
-      const m = song.rootMidi + song.scale[d % song.scale.length] + 12;
-      const osc = ctx.createOscillator();
-      osc.type = tier === 3 ? 'triangle' : 'sine';
-      osc.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
-      const g = ctx.createGain();
-      const t0 = now + i * 0.032;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.11, t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
-      osc.connect(g).connect(sfx);
-      osc.start(t0);
-      osc.stop(t0 + 0.26);
-    });
+    const rate = tier === 3 ? 1.335 : tier === 2 ? 1.122 : 1.0;
+    this.playBuffer('tier_up', 0.3 + tier * 0.03, rate, 0.01);
   }
 
-  /** Explosive flame-ignition exhaust snap + turbo surge on drift release! */
+  /** Drift released: recorded boost rush, bigger and a touch higher for each tier. */
   public playTurboRelease(tier: 1 | 2 | 3): void {
-    // Recorded boost rush, bigger and a touch higher for each tier.
     this.playBuffer('boost_kick', 0.38 + tier * 0.12, 0.94 + tier * 0.05, 0.03);
     if (tier >= 2) this.playExhaustPop(tier - 1);
-    if (tier === 3) this.playKabukiAccent('pon');
+    if (tier === 3) this.playKabukiAccent('pon', 0.8);
   }
 
-  /** Futuristic arcade speed-strip magnetic turbine surge! */
   public playBoostPad(): void {
-    const graph = audioJuice.getGraph();
-    if (graph) {
-      const { ctx, sfx } = graph;
-      const now = ctx.currentTime;
-      const v = this.pickVariant('boostPad', 2);
-      const osc = ctx.createOscillator();
-      osc.type = v === 0 ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(v === 0 ? 220 : 280, now);
-      osc.frequency.exponentialRampToValueAtTime(v === 0 ? 980 : 1240, now + 0.3);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2400;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
-      osc.connect(lp).connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.36);
-    }
-    this.playBuffer('whoosh', 0.48, 1.32, 0.08, 5200);
+    this.playBuffer('whoosh', 0.55, 1.0, 0.08);
+    this.playBuffer('boost_kick', 0.28, 1.08, 0.03);
   }
 
-  /** Pressurized NOS canister hiss + crisp harmonic fill! */
   public playNitroPickup(): void {
-    this.playBuffer('nitro_start', 0.4, 1.12, 0.03);
-    this.playDriftTier(3);
+    this.playBuffer('nitro_pickup', 0.42, 1.0, 0.02);
+    this.playBuffer('nitro_start', 0.22, 1.12, 0.03);
   }
 
-  /** Stereo-panned Doppler Traffic Pass-By Whoosh (+ hilarious varied Tokyo horns on close graze!) */
+  /** A traffic car rushing past, panned to its side (+ a horn on close calls). */
   public playTrafficPassBy(pan = 0, includeHorn = false): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.getPinkNoise(ctx);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(720 + Math.random() * 160, now);
-    bp.frequency.exponentialRampToValueAtTime(155, now + 0.28);
-    bp.Q.value = 1.4;
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.32, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
-
-    if (ctx.createStereoPanner) {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-      src.connect(bp).connect(g).connect(panner).connect(sfx);
-    } else {
-      src.connect(bp).connect(g).connect(sfx);
-    }
-    src.start(now);
-    src.stop(now + 0.34);
-
+    this.playTake('passBy', 0.42, 1.08, 0.08, 0, pan);
     if (includeHorn && this.hornCooldown <= 0) {
       this.hornCooldown = 2.2;
-      this.playHorn(pan);
+      this.playHorn(pan, 0.12);
     }
   }
 
   public playExplosion(): void {
     this.silenceVehicle();
     audioJuice.setMusicFocus('menu');
-    this.playBuffer('crash', 0.88, 0.68, 0.05, 2400);
-    audioJuice.playExplosion(1.0);
-    window.setTimeout(() => this.playComedyFailSting(), 380);
+    this.playTake('crashBig', 0.85, 0.9, 0.04);
+    audioJuice.playExplosion(0.7);
+    window.setTimeout(() => this.playFailSting(), 380);
   }
 
   public playSpinnerTick(progress: number): void {
     audioJuice.playTallyTick(progress);
   }
 
-  /** Non-repetitive, Funny Big-Air Ramp Launches (3 rotating variants: Slide-Whistle, Spring Boing, BOV Lift!) */
   public playRampLaunch(): void {
-    const v = this.pickVariant('ramp', 3);
-    this.playBuffer('whoosh', 0.44, 1.05 + v * 0.1, 0.07, 3600);
-    if (v === 0) {
-      // Classic comedic upward slide-whistle "WHEEEEE!"
-      this.playSlideWhistle(360, 1280, 0.34, 0.12);
-    } else if (v === 1) {
-      // Giant cartoon trampoline BOING!
-      this.playCartoonBoing(155, 2.8, 0.18, 0.28);
-    } else {
-      // Heroic turbo BOV + bright rising Japanese chime lift
-      this.playTurboBOV(0.6);
-      this.playSlideWhistle(480, 960, 0.24, 0.09);
-    }
+    this.playBuffer('whoosh', 0.5, 0.9, 0.08);
+    this.playTurboBOV(0.6);
   }
 
-  /** Suspension landing thump — adds a goofy squeaky spring wobble on huge jumps! */
+  /** Suspension landing: a thump that gets heavier with the drop, plus a body thunk on big ones. */
   public playLand(impact = 8): void {
-    const graph = audioJuice.getGraph();
-    if (graph) {
-      const { ctx, sfx } = graph;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(118 + Math.random() * 20, now);
-      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.3, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    }
-    if (impact > 11.5) {
-      this.playCartoonBoing(125, 1.75, 0.13, 0.18);
-    } else {
-      this.playBuffer('box_drop', 0.32, 0.78 + Math.random() * 0.16, 0.08, 1700);
-    }
+    const heavy = Math.min(1, Math.max(0, (impact - 6) / 8));
+    this.playBuffer('land_thump', 0.32 + heavy * 0.25, 0.95 - heavy * 0.15, 0.05, 1400);
+    if (impact > 11.5) this.playBuffer('wall_hit_3', 0.22 + heavy * 0.12, 0.8, 0.05, 1600);
   }
 
-  /**
-   * Musical, Non-Repetitive Coins harmonized to the ACTIVE circuit's Japanese scale!
-   * Rotates subtle timbre between Japanese Furin glass chime, Koto harmonic & wooden marimba knock!
-   */
+  /** Coins climb the current song's scale as the streak grows. */
   public playCoin(streak: number): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
     const song = this.musicCtrl.getCurrentSong();
     const semi = song.scale[streak % song.scale.length];
-    const freq = 440 * Math.pow(2, (song.rootMidi + 12 + semi - 69) / 12) * (0.992 + Math.random() * 0.016);
-    const timbre = this.pickVariant('coin', 3);
-
-    const osc = ctx.createOscillator();
-    osc.type = timbre === 0 ? 'sine' : timbre === 1 ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(timbre === 1 ? freq * 1.02 : freq, now);
-    if (timbre === 1) osc.frequency.exponentialRampToValueAtTime(freq, now + 0.024);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.105, now + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + (timbre === 2 ? 0.15 : 0.22));
-
-    const over = ctx.createOscillator();
-    over.type = 'triangle';
-    over.frequency.value = freq * (timbre === 0 ? 2 : timbre === 1 ? 3 : 4);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(0.0001, now);
-    og.gain.linearRampToValueAtTime(0.032, now + 0.004);
-    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-
-    osc.connect(g).connect(sfx);
-    over.connect(og).connect(sfx);
-    osc.start(now);
-    over.start(now);
-    osc.stop(now + 0.24);
-    over.stop(now + 0.1);
+    this.playBuffer('coin', 0.36, Math.pow(2, semi / 12) * 0.9, 0.006);
   }
 
-  /**
-   * Prop-Specific Funny Smashes (Box vs Traffic Cone vs Fruit Stand) with anti-repeat shuffle bags!
-   * Never plays the same flat crate crunch twice in a row!
-   */
+  /** Props hit at speed: wooden crates, traffic cones, fruit stands. */
   public playSmash(combo: number, kind: 'box' | 'cone' | 'fruit' = 'box'): void {
-    const graph = audioJuice.getGraph();
     const pitchBoost = Math.min(0.24, combo * 0.025);
-
     if (kind === 'cone') {
-      // Traffic Cones -> Hilarious rubbery BOING / PLOONK / cartoon bwoip!
-      const v = this.pickVariant('smash_cone', 4);
-      if (v === 0) {
-        this.playCartoonBoing(195 + combo * 10, 2.35, 0.19, 0.22);
-      } else if (v === 1) {
-        // Hollow plastic "PLOONK!" upward flip
-        this.playSlideWhistle(240 + combo * 12, 690 + combo * 18, 0.13, 0.16);
-      } else if (v === 2) {
-        // Goofy downward-upward rubbery "BWOIP!"
-        this.playCartoonBoing(280, 0.55, 0.17, 0.16);
-      } else {
-        this.playBuffer('smash', 0.36, 1.32 + pitchBoost, 0.1, 2800);
-        this.playCartoonBoing(230, 1.9, 0.13, 0.15);
-      }
+      this.playTake('cone', 0.5, 1 + pitchBoost, 0.1);
       return;
     }
-
     if (kind === 'fruit') {
-      // Fruit Stands -> Juicy squish + bouncing cascading orange "bloop-bloop-bloop" pops!
-      const v = this.pickVariant('smash_fruit', 4);
-      this.playBuffer('smash', 0.42, 0.92 + pitchBoost, 0.1, 2600);
-      if (graph) {
-        const { ctx, sfx } = graph;
-        const now = ctx.currentTime;
-        const pops = v === 0 ? 3 : v === 1 ? 2 : v === 2 ? 4 : 2;
-        for (let i = 0; i < pops; i++) {
-          const t0 = now + i * (0.048 + Math.random() * 0.02);
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          const f0 = 260 + i * 115 + Math.random() * 70;
-          osc.frequency.setValueAtTime(f0, t0);
-          osc.frequency.exponentialRampToValueAtTime(f0 * (v === 2 ? 1.85 : 1.55), t0 + 0.07);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0.14, t0);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
-          osc.connect(g).connect(sfx);
-          osc.start(t0);
-          osc.stop(t0 + 0.095);
-        }
-      }
+      this.playBuffer('splat', 0.42, 0.95 + pitchBoost, 0.1);
+      this.playTake('wood', 0.25, 1.1, 0.08, 2600);
       return;
     }
-
-    // Cardboard Boxes -> Varied crunch + hollow bonk / bubble-wrap pops / Kabuki clack on combos!
-    const v = this.pickVariant('smash_box', 4);
-    const rate = 0.8 + Math.random() * 0.34 + pitchBoost;
-    this.playBuffer('smash', 0.52, rate, 0.1, 2800 + Math.random() * 1600);
-    if (v === 1 && graph) {
-      // Hollow cardboard "BONK!"
-      const { ctx, sfx } = graph;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(210 + Math.random() * 55, now);
-      osc.frequency.exponentialRampToValueAtTime(88, now + 0.11);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.13);
-    } else if (v === 2 && graph) {
-      // Rapid bubble-wrap "pop-pop-pop!"
-      const { ctx, sfx } = graph;
-      const now = ctx.currentTime;
-      for (let i = 0; i < 3; i++) {
-        const t0 = now + i * 0.036;
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520 + i * 160, t0);
-        osc.frequency.exponentialRampToValueAtTime(1100, t0 + 0.022);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.11, t0);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
-        osc.connect(g).connect(sfx);
-        osc.start(t0);
-        osc.stop(t0 + 0.032);
-      }
-    } else if (v === 3 && combo >= 2 && this.smashFunCooldown <= 0) {
-      // Comedic Japanese Kabuki wood clack on combo streaks!
+    this.playTake('wood', 0.55, 0.92 + Math.random() * 0.16 + pitchBoost, 0.04);
+    if (combo >= 3 && this.smashFunCooldown <= 0) {
       this.smashFunCooldown = 0.9;
-      this.playKabukiAccent('clack');
+      this.playKabukiAccent('clack', 0.7);
     }
   }
 
-  /** Hilarious Startled Sidewalk Pedestrian Reactions (5 non-repeating anime/comedy sounds!) */
+  /** A pedestrian jumps aside: just the air of the truck going past them. */
   public playPedestrianStartle(): void {
     if (this.pedReactCooldown > 0) return;
-    this.pedReactCooldown = 0.48;
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const v = this.pickVariant('ped', 5);
-
-    if (v === 0) {
-      // Classic Anime Surprised "EHH?!" (rising formant vowel sweep!)
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(250 + Math.random() * 45, now);
-      osc.frequency.exponentialRampToValueAtTime(580 + Math.random() * 90, now + 0.15);
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1100, now);
-      bp.frequency.exponentialRampToValueAtTime(2100, now + 0.15);
-      bp.Q.value = 4.5;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      osc.connect(bp).connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.2);
-    } else if (v === 1) {
-      // Cartoon surprised spring hop "WHOA-BOING!"
-      this.playCartoonBoing(290, 2.2, 0.13, 0.18);
-    } else if (v === 2) {
-      // Chibi high-pitched "KYAA!" chirp
-      this.playSlideWhistle(640, 1420, 0.14, 0.11);
-    } else if (v === 3) {
-      // Squeaky-shoe / rubber-toy "SQUEAK-POP!"
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(980, now);
-      osc.frequency.exponentialRampToValueAtTime(1750, now + 0.055);
-      osc.frequency.exponentialRampToValueAtTime(840, now + 0.11);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.12, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-      osc.connect(g).connect(sfx);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    } else {
-      // Classic Japanese variety-show Tsuzumi "PON!" surprise accent!
-      this.playKabukiAccent('pon');
-    }
+    this.pedReactCooldown = 0.6;
+    this.playBuffer('whoosh', 0.18, 1.25, 0.1, 4000);
   }
 
-  /** Metallic guardrail spark-grind + occasional funny wok-clang / hollow bonk on hard slams! */
+  /** Grinding along a wall or guardrail; a body hit on top when it's a real slam. */
   public playWallScrape(intensity = 0.6): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.getWhiteNoise(ctx);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1800 + Math.random() * 850, now);
-    bp.Q.value = 4.2;
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.11 + intensity * 0.13, now + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18 + intensity * 0.1);
-
-    src.connect(bp).connect(g).connect(sfx);
-    src.start(now);
-    src.stop(now + 0.3);
-
-    if (intensity > 0.55) {
-      const v = this.pickVariant('wallBonk', 3);
-      if (v === 0) {
-        // Comical metallic wok / frying-pan CLANG!
-        for (const hz of [520, 815, 1340]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(hz * (0.94 + Math.random() * 0.12), now);
-          const cg = ctx.createGain();
-          cg.gain.setValueAtTime(0.09, now);
-          cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-          osc.connect(cg).connect(sfx);
-          osc.start(now);
-          osc.stop(now + 0.24);
-        }
-      } else if (v === 1) {
-        this.playCartoonBoing(135, 1.9, 0.15, 0.17);
-      } else {
-        this.playBuffer('crash', 0.24 + intensity * 0.2, 1.12, 0.1, 2200);
-      }
-    }
+    this.playTake('scrape', 0.22 + intensity * 0.3, 0.92 + Math.random() * 0.2, 0.04);
+    if (intensity > 0.55) this.playTake('wallHit', 0.3 + intensity * 0.3, 0.95, 0.06);
   }
 
-  /** Crunchy Traffic Crash + Varied Funny Accent (angry novelty horn, cartoon BONK, or SPROING!) */
   public playTrafficCrash(): void {
-    this.playBuffer('crash', 0.72, 0.86 + Math.random() * 0.16, 0.08, 2800);
-    const v = this.pickVariant('trafficCrash', 3);
-    if (v === 0) {
-      if (this.hornCooldown <= 0) {
-        this.hornCooldown = 1.6;
-        this.playHorn(0);
-      }
-    } else if (v === 1) {
-      this.playCartoonBoing(140, 2.3, 0.19, 0.24);
-    } else {
-      this.playKabukiAccent('pon');
-      if (this.hornCooldown <= 0) {
-        this.hornCooldown = 1.6;
-        window.setTimeout(() => this.playHorn(0), 110);
-      }
+    this.playTake('crashBig', 0.7, 0.95 + Math.random() * 0.12, 0.04);
+    if (this.pickVariant('trafficCrashHorn', 2) === 0 && this.hornCooldown <= 0) {
+      this.hornCooldown = 1.6;
+      this.playHorn(0, 0.25);
     }
   }
 
-  /** 5 Hilarious Non-Repeating Japanese Street Horns (Taxi, Tiny Kei, Big Truck, Tofu Melody, Clown Awooga!) */
-  public playHorn(pan = 0): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const out: AudioNode = ctx.createStereoPanner
-      ? (() => {
-          const p = ctx.createStereoPanner();
-          p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
-          p.connect(sfx);
-          return p;
-        })()
-      : sfx;
-
-    const v = this.pickVariant('horn', 5);
-    const toneBurst = (freqs: number[], startOff: number, dur: number, vol = 0.085, endMult = 1.0) => {
-      for (const freq of freqs) {
-        const osc = ctx.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, now + startOff);
-        if (endMult !== 1.0) osc.frequency.exponentialRampToValueAtTime(freq * endMult, now + startOff + dur);
-        const filt = ctx.createBiquadFilter();
-        filt.type = 'bandpass';
-        filt.frequency.value = freq * 2.0;
-        filt.Q.value = 1.8;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, now + startOff);
-        g.gain.linearRampToValueAtTime(vol, now + startOff + 0.014);
-        g.gain.setValueAtTime(vol * 0.88, now + startOff + Math.max(0.02, dur - 0.02));
-        g.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
-        osc.connect(filt).connect(g).connect(out);
-        osc.start(now + startOff);
-        osc.stop(now + startOff + dur + 0.02);
-      }
-    };
-
-    if (v === 0) {
-      // 1. Classic Tokyo Taxi crisp "BEEP-BEEP!"
-      toneBurst([415, 523], 0, 0.095, 0.085);
-      toneBurst([415, 523], 0.13, 0.13, 0.085);
-    } else if (v === 1) {
-      // 2. Tiny squeaky Kei-truck "meep-meep!"
-      toneBurst([680, 860], 0, 0.07, 0.075);
-      toneBurst([680, 860], 0.105, 0.075, 0.075);
-    } else if (v === 2) {
-      // 3. Grumpy delivery box-truck deep air-horn "HOOOONK!"
-      toneBurst([185, 233], 0, 0.28, 0.11, 0.96);
-    } else if (v === 3) {
-      // 4. Japanese Ramen/Tofu-Shop Musical Novelty Horn ("Pa-pu-pa-pa-PAA!")
-      const melody = [523, 587, 659, 587, 784];
-      melody.forEach((hz, i) => toneBurst([hz], i * 0.075, i === 4 ? 0.14 : 0.065, 0.085));
-    } else {
-      // 5. Goofy squeeze-bulb cartoon "AWOOGA-HONK!" slide
-      toneBurst([340, 430], 0, 0.16, 0.09, 1.38);
-      toneBurst([465, 585], 0.17, 0.18, 0.09, 0.72);
-    }
+  public playHorn(pan = 0, delay = 0): void {
+    this.playTake('horn', 0.4, 1.0, 0.04, 0, pan, delay);
   }
 
-  /** Cargo-Aware Funny Box Drop Foley (Ducks QUACK, Piano CRASHES, Ramen CLATTERS, Cake SPLATS!) */
+  /** A box falls off the truck. */
   public playBoxDrop(cargoKind: CargoDef['kind'] = 'ramen'): void {
-    this.playBuffer('box_drop', 0.48, 0.85 + Math.random() * 0.22, 0.08, 2600);
-    if (cargoKind === 'ducks') {
-      this.playDuckQuack(2);
-    } else if (cargoKind === 'piano') {
-      this.playPianoCrash();
-    } else if (cargoKind === 'cake') {
-      this.playSlideWhistle(620, 240, 0.22, 0.11);
-    } else if (cargoKind === 'pizza') {
-      this.playCartoonBoing(180, 1.9, 0.15, 0.2);
-    } else {
-      // Ramen bowl clatter + comical mini downward whistle!
-      const v = this.pickVariant('ramenDrop', 2);
-      if (v === 0) this.playSlideWhistle(720, 310, 0.18, 0.1);
-      else this.playKabukiAccent('pon');
-    }
+    this.playTake('boxDrop', 0.5, 0.92 + Math.random() * 0.16, 0.04);
+    this.playCargoAccent(cargoKind, 0.8);
   }
 
-  /** Relieved funny Clutch Save ("Whew!" rising koto-chime + slide!) */
+  /** Saved the stack at the last moment. */
   public playClutchSave(): void {
-    this.playDriftTier(2);
-    this.playSlideWhistle(440, 880, 0.16, 0.09);
+    this.playBuffer('tier_up', 0.3, 1.26, 0.01);
   }
 
   public playCargoSpill(cargoKind: CargoDef['kind'] = 'ramen'): void {
     this.silenceVehicle();
     audioJuice.setMusicFocus('menu');
-    this.playBuffer('crash', 0.65, 0.85, 0.06, 2400);
-    if (cargoKind === 'ducks') this.playDuckQuack(3);
-    else if (cargoKind === 'piano') this.playPianoCrash();
-    window.setTimeout(() => this.playComedyFailSting(), 160);
+    this.playTake('crashBig', 0.6, 0.85, 0.04, 2600);
+    this.playCargoAccent(cargoKind);
+    window.setTimeout(() => this.playFailSting(), 200);
   }
 
-  /** Joyful Japanese Matsuri Victory Fanfare (Odaiko Boom + Hyōshigi Clack + Koto Arpeggio!) */
+  /** Delivery made: clappers, then a taiko hit under the win jingle. */
   public playFinish(): void {
     this.silenceVehicle();
     audioJuice.setMusicFocus('menu');
     this.playKabukiAccent('clack');
-    window.setTimeout(() => {
-      this.playBuffer('chimes', 0.68, 1.0, 0.02);
-      this.playKabukiAccent('pon');
-      audioJuice.playChordFanfare('majorPent', this.musicCtrl.getCurrentSong().rootMidi);
-    }, 120);
+    this.playBuffer('taiko', 0.45, 1.0, 0.02, 0, 0, 0.16);
+    this.playBuffer('finish', 0.6, 1.0, 0.01, 0, 0, 0.16);
   }
 
   public playContractDone(): void {
-    this.playKabukiAccent('clack');
-    this.playBuffer('chimes', 0.62, 1.15, 0.02);
+    this.playBuffer('contract_done', 0.5, 1.0, 0.01);
   }
 
   public playUpgrade(): void {
-    this.playTurboBOV(0.5);
-    this.playBuffer('chimes', 0.58, 1.08, 0.02);
+    this.playBuffer('upgrade', 0.5, 1.0, 0.02);
+    this.playTurboBOV(0.4);
   }
 
   public playClick(): void {
-    const graph = audioJuice.getGraph();
-    if (!graph) return;
-    const { ctx, sfx } = graph;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    const base = 580 + Math.random() * 90;
-    osc.frequency.setValueAtTime(base, now);
-    osc.frequency.exponentialRampToValueAtTime(base * 0.52, now + 0.028);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.075, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
-    osc.connect(g).connect(sfx);
-    osc.start(now);
-    osc.stop(now + 0.036);
+    this.playBuffer('wood_clack', 0.32, 1.05 + Math.random() * 0.12, 0.02);
   }
 
   public dispose(): void {
     const nodes: (AudioScheduledSourceNode | null)[] = [
       ...this.engLayers.map((l) => l.src),
       this.nitroSrc,
-      this.skidSrc,
-      this.skidLfo,
-      this.roadSrc,
-      this.windSrc,
-      this.citySrc,
+      ...[...this.loops.values()].map((l) => l.src),
     ];
     for (const n of nodes) {
       try {
