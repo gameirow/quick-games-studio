@@ -65,7 +65,7 @@ export class DriftVFX {
     // 1. Billowy Anime Cel-Shaded Smoke Clouds (warm sunlit cream!)
     const maxSmoke = 110;
     const smokeGeo = new THREE.IcosahedronGeometry(0.42, 1);
-    const smokeMat = new THREE.MeshLambertMaterial({ color: 0xfff5e8, emissive: 0x70625a });
+    const smokeMat = new THREE.MeshLambertMaterial({ color: 0xfff5e8, emissive: 0x70625a, transparent: true, opacity: 0.7, depthWrite: false });
     this.smokeMesh = new THREE.InstancedMesh(smokeGeo, smokeMat, maxSmoke);
     this.smokeMesh.frustumCulled = false;
     this.group.add(this.smokeMesh);
@@ -248,8 +248,8 @@ export class DriftVFX {
         p.vx = -sinT * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.2;
         p.vy = 1.4 + Math.random() * 1.5;
         p.vz = -cosT * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.2;
-        p.scale = 0.62 + Math.random() * 0.36;
-        p.grow = 1.85;
+        p.scale = 0.4 + Math.random() * 0.24;
+        p.grow = 1.5;
         p.age = 0;
         p.life = 0.44 + Math.random() * 0.22;
         p.gravity = -0.4;
@@ -284,7 +284,7 @@ export class DriftVFX {
         : kind === 'cone'
           ? [0xff5a26, 0xffffff, 0xff9b38]
           : [0xd99b52, 0xf4e4c1, 0xffe047];
-    const count = this.lowDetail ? 5 : 11;
+    const count = this.lowDetail ? 4 : 8;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 4 + Math.random() * 9;
@@ -295,7 +295,7 @@ export class DriftVFX {
         truckVx * 0.45 + Math.cos(a) * spd,
         5 + Math.random() * 8,
         truckVz * 0.45 + Math.sin(a) * spd,
-        0.55 + Math.random() * 0.65,
+        0.3 + Math.random() * 0.35,
         0.95 + Math.random() * 0.45,
         24,
         true,
@@ -316,7 +316,7 @@ export class DriftVFX {
         truckVx * 0.4 + Math.cos(a) * 7,
         5 + Math.random() * 6,
         truckVz * 0.4 + Math.sin(a) * 7,
-        0.55,
+        0.35,
         1.1,
         22,
         true,

@@ -1,24 +1,39 @@
-# Drift Delivery 3D — CrazyGames Submission Info (Basic Launch)
+# Drift Delivery 3D: CrazyGames submission (Basic Launch)
 
-- **Upload build (unzipped):** `drift-delivery-3d-crazygames-basic.zip` (2.71 MB, ads off, Cloud Save + `muteAudio` wired)
-- **Full Launch build (after invite):** `drift-delivery-3d-crazygames.zip` (ads on)
+## Files to upload
+
+| Field | File |
+|---|---|
+| Game build (zip, ads off) | `../drift-delivery-3d-crazygames-basic.zip` |
+| Landscape cover 16:9 | `cover-landscape-1920x1080.png` |
+| Portrait cover 2:3 | `cover-portrait-800x1200.png` |
+| Square cover 1:1 | `cover-square-800x800.png` |
+| Landscape video 16:9 | `video-landscape-1920x1080.mp4` |
+| Portrait video 2:3 | `video-portrait-1080x1620.mp4` |
+
+Full Launch (only after CrazyGames invites it): `../drift-delivery-3d-crazygames.zip`, which has ads on.
+
+Covers and videos are rebuilt from the game: covers by hand from the art in `../assets-staging/covers-original/`, videos with `python scripts/preview.py` while `npm run dev` runs.
+
+## Form
+
 - **Title:** Drift Delivery 3D
-- **Short Pitch / Description:**
-  Drift a stanced Japanese kei-truck through neon Tokyo alleys, rainy Akihabara hairpins, Kyoto bamboo switchbacks, and Mt. Fuji mountain passes while balancing a towering, physics-wobbling stack of ramen, pizza, wedding cakes, and grand pianos! Chain 3-tier Mario Kart–style mini-turbos and Nitro bursts, dodge city traffic, smash crates for tips, and deliver on time to earn Bronze, Silver, Gold, and S-Platinum medals. Unlock 12 curved circuits across 2 Cups + Endless Grand Prix, upgrade 4 physical 3D parts in the Tokyo Garage, and unlock 6 iconic Japanese drift rides from Kei-Truck to Endurance GT!
+- **Description:**
+  Drift a little kei truck across Japan with a wobbling stack of deliveries on the back. Every bump and wall knocks boxes off, so get to the finish fast without losing the load. Hold drift through the bends to charge a turbo, jump the gap on the bay bridge, and earn medals for speed and care. 12 tracks from Tokyo Bay to Mt. Fuji, 6 vehicles, paint jobs and upgrades in the garage.
 - **Controls:**
-  - **Steer:** `A / D` or `Left / Right` arrows (touch buttons on mobile)
-  - **Drift & Mini-Turbo:** Hold `Space` while turning, release for Blue / Orange / Gold turbo boost
-  - **Nitro Boost:** `Shift`
-  - **Brake:** `S` or `Down`
-  - **Pause:** `Esc` or `P`
+  - Steer: A / D or ← / →
+  - Drift: hold Space while turning, let go for a turbo
+  - Nitro: Shift
+  - Brake: S or ↓
+  - Pause: Esc or P
+  - Touch: on-screen buttons
 - **Orientation:** Landscape
-- **Devices:** Desktop & Mobile
-- **Progress Save:** Yes, using the Data Module from the CrazyGames SDK
-- **Suggested Tags:** Driving, Drift, Racing, 3D, Car, Arcade, Upgrade, Delivery
-- **Storefront Covers in this folder:**
-  - `cover-landscape-1920x1080.png` (ready)
-  - `cover-square-800x800.png` (ready)
-  - `cover-portrait-800x1200.png` *(generate once Nano Banana quota resets — prompt: 2:3 vertical version of `cover-square-800x800.png`)*
-- **Still needed before clicking Submit:**
-  - 2:3 Portrait cover (`800×1200`)
-  - 2 silent 15–20s gameplay preview videos (16:9 and 2:3)
+- **Devices:** Desktop and mobile
+- **Progress Save:** Yes, with the CrazyGames SDK Data Module
+- **Tags:** Driving, Drift, Racing, 3D, Delivery, Arcade, Upgrade
+- **Age:** fits PEGI 12 (cartoon crashes, no blood). You answer any age questions in the form.
+
+## Before you press Submit
+
+- Play the Basic zip once on a real phone (iPhone Safari if you have one) and a slow laptop.
+- Covers show the title only, and nothing important in the top-left corner, where CrazyGames puts its label.

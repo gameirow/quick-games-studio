@@ -7,6 +7,7 @@
  *   node scripts/drive_test.mjs --no-assist  the car's own steering only
  *   node scripts/drive_test.mjs --cargo=cake every map with this cargo instead of its own
  *   node scripts/drive_test.mjs --sloppy     a careless driver who swerves side to side
+ *   node scripts/drive_test.mjs --hz=144     step the physics as a 144 Hz screen would
  */
 import * as THREE from 'three';
 import { makeBridgeJump } from '../src/bridgeJump';
@@ -118,6 +119,7 @@ const wrap = (a: number) => {
 const assist = !process.argv.includes('--no-assist');
 const sloppy = process.argv.includes('--sloppy');
 const cargoArg = process.argv.find((a) => a.startsWith('--cargo='))?.slice(8) as keyof typeof CARGOS | undefined;
+const hz = Number(process.argv.find((a) => a.startsWith('--hz='))?.slice(5) ?? 60);
 const vehicle = VEHICLES[0];
 const upgrades = { engine: 0, tires: 0, straps: 0, armor: 0 };
 // Check each jump independently of the autopilot, across the whole pad.
@@ -175,7 +177,7 @@ for (const order of ORDERS) {
   let lowestStability = 1;
   p.cornerAssistEnabled = assist;
   const input: InputState = { left: false, right: false, drift: false, nitro: false, brake: false };
-  const dt = 1 / 60;
+  const dt = 1 / hz;
   const maxLat = track.halfWidth - 1.75;
   const hits: string[] = [];
   let lastHit = -99;

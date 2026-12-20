@@ -201,8 +201,22 @@ export class DriftAudio {
     audioJuice.setMusicMuted(musicMuted);
   }
 
+  /** Called on every tap, click and key: iOS can leave audio "interrupted" after a call, Siri or an app switch. */
+  public resumeIfNeeded(): void {
+    const ctx = audioJuice.getGraph()?.ctx;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume();
+    try {
+      // Safari 16.4+: play as game sound (through the silent switch), like a video would.
+      const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (s && s.type !== 'playback') s.type = 'playback';
+    } catch {
+      /* not allowed here */
+    }
+  }
+
   public unlockAndStartMusic(): void {
     audioJuice.unlock();
+    this.resumeIfNeeded();
     if (!this.musicStarted) {
       this.musicStarted = true;
       audioJuice.setCustomMusic(this.musicCtrl.music);

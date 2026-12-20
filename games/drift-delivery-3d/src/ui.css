@@ -547,7 +547,7 @@ html, body {
 /* ---------- Progressive / Gradual Animated In-Drive Tutorial Cue ---------- */
 .cue-ribbon {
   position: absolute;
-  bottom: var(--sb);
+  top: calc(var(--st) + 40px);
   left: 50%;
   transform: translateX(-50%);
   background: rgba(14, 16, 23, 0.92);
@@ -567,7 +567,7 @@ html, body {
   border-color: rgba(52, 211, 153, 0.65);
 }
 @keyframes cueEnter {
-  from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.97); }
+  from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.97); }
   to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
@@ -993,7 +993,7 @@ html, body {
   transform: skewX(-12deg) rotate(-3.5deg);
   clip-path: polygon(0 10%, 100% 0%, 95% 100%, 2% 94%);
   box-shadow: 0 3px 0 rgba(48, 4, 14, 0.34);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 #ui button.jp-ribbon .jp-ribbon-in {
   transform: skewX(12deg);
@@ -1094,7 +1094,7 @@ html, body {
 #ui button.jp-map-card {
   width: 100%;
   justify-content: space-between;
-  padding: 8px 14px;
+  padding: 8px 11px;
   border-radius: 2px;
   border: none;
   background: rgba(20, 12, 32, 0.62);
@@ -1102,6 +1102,7 @@ html, body {
   transform: skewX(-11deg) rotate(-1.5deg);
   box-shadow: 3px 4px 0 rgba(14, 8, 22, 0.34);
   text-align: left;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 #ui button.jp-map-card .jp-map-in {
   transform: skewX(11deg);
@@ -1109,7 +1110,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 9px;
+  gap: 8px;
 }
 #ui button.jp-map-card .jp-map-thumb {
   width: 46px;
@@ -1142,11 +1143,11 @@ html, body {
   gap: 1px;
 }
 #ui button.jp-map-card .jp-map-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1355,14 +1356,14 @@ html, body {
 
 .jp-modal-watermark {
   position: absolute;
-  right: 8px;
-  bottom: 4px;
-  font-size: 76px;
+  right: 14px;
+  bottom: 14px;
+  font-size: 68px;
   font-weight: 900;
   font-style: italic;
   letter-spacing: -0.04em;
   color: rgba(255, 250, 240, 0.08);
-  transform: rotate(-7deg);
+  transform: rotate(-6deg);
   pointer-events: none;
   white-space: nowrap;
   z-index: 0;
@@ -2020,6 +2021,11 @@ html, body {
   z-index: 30;
   animation: toastSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.toast.goal {
+  top: calc(var(--st) + 44px);
+  font-size: clamp(14px, 2.2vmin, 17px);
+  padding: 10px 22px;
+}
 @keyframes toastSlide {
   from { opacity: 0; transform: translateX(-50%) skewX(-10deg) translateY(-8px); }
   to { opacity: 1; transform: translateX(-50%) skewX(-10deg) translateY(0); }
@@ -2213,6 +2219,7 @@ html, body {
   transform: skewX(-11deg) rotate(-1.2deg);
   box-shadow: 3px 4px 0 rgba(14, 8, 22, 0.32);
   text-align: left;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 #ui button.g-item .g-item-in {
   transform: skewX(11deg);
@@ -2578,75 +2585,6 @@ html, body {
   grid-template-columns: repeat(2, 1fr);
 }
 
-/* ---------- Pre-drive mission brief ---------- */
-.modal-panel.brief-panel {
-  width: min(440px, 93vw);
-}
-.brief-title {
-  font-size: clamp(22px, 4vw, 28px);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.03em;
-  color: #ffd34e;
-  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
-  margin: 2px 3px 14px;
-}
-.brief-list {
-  list-style: none;
-  margin: 0 3px 14px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.brief-list li {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  color: #fffaf0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.brief-list b {
-  color: #ffd34e;
-}
-.brief-ico {
-  font-size: 20px;
-  line-height: 1;
-  flex: none;
-  width: 26px;
-  text-align: center;
-}
-.brief-controls {
-  color: rgba(255, 250, 240, 0.75);
-  font-size: 12px;
-  font-weight: 700;
-  margin: 0 3px 16px;
-  line-height: 2;
-}
-.brief-key {
-  display: inline-block;
-  min-width: 22px;
-  padding: 1px 7px;
-  margin: 0 3px 0 6px;
-  border: 1.5px solid rgba(255, 250, 240, 0.55);
-  border-bottom-width: 3px;
-  border-radius: 4px;
-  color: #fffaf0;
-  font-weight: 900;
-  text-align: center;
-}
-.brief-key:first-child {
-  margin-left: 0;
-}
-#ui button.brief-go {
-  display: block;
-  width: calc(100% - 12px);
-  margin: 0 auto 4px;
-  font-size: 17px;
-  padding: 13px 18px;
-}
 .sum-contracts-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2688,37 +2626,158 @@ html, body {
   background: linear-gradient(90deg, #e62e3d 0%, #ffd34e 100%);
 }
 
-/* Mobile Responsive Layout */
+/* Mobile & Compact Iframe Responsive Layout */
 @media (max-width: 860px) {
   .sum-contracts-grid { grid-template-columns: 1fr; gap: 5px; }
   .hud-center { width: min(210px, 40vw); }
   .pill.rival-pill { display: none !important; }
   .hud-bottom-left { bottom: calc(var(--sb) + 78px); }
-  .speedo { width: 110px; height: 110px; }
-  .speedo-readout { top: 62px; }
-  .speed-val { font-size: 19px; }
+  .speedo { width: 108px; height: 108px; }
+  .speedo-readout { top: 60px; }
+  .speed-val { font-size: 18px; }
   .hud-minimap {
     top: calc(var(--st) + 46px);
     bottom: auto;
     right: var(--sr);
-    transform: scale(0.84);
+    transform: scale(0.82);
     transform-origin: top right;
   }
-  .cue-ribbon { bottom: calc(var(--sb) + 80px); width: min(360px, 86vw); }
-  .arc-hud { bottom: clamp(138px, 21vh, 178px); width: min(440px, 96vw); height: 150px; }
-  .arc-side { width: 92px; height: 150px; }
-  .jp-hero-left { width: calc(100vw - 32px); bottom: auto; }
+  .cue-ribbon { width: min(360px, 62vw); }
+  .arc-hud { bottom: clamp(118px, 18vh, 160px); width: min(440px, 92vw); height: 140px; }
+  .arc-side { width: 88px; height: 140px; }
   .jp-stage-nameplate { display: none; }
+  .g-stat-card {
+    transform: skewX(-11deg) rotate(-1.5deg) scale(0.82);
+    transform-origin: top left;
+  }
+}
+
+/* Short-height landscape screens (CrazyGames 800x450 iframe & 844x390 phones) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cue-ribbon {
+    top: calc(var(--st) + 42px);
+    padding: 6px 12px 7px;
+    gap: 9px;
+    width: min(340px, 56vw);
+  }
+  .cue-title { font-size: 12px; }
+  .cue-desc { font-size: 11px; }
+  .arc-hud {
+    bottom: 18px;
+    width: min(420px, 74vw);
+    height: 118px;
+  }
+  .arc-side { width: 80px; height: 118px; }
+  .hud-bottom-left { bottom: calc(var(--sb) + 12px); }
+  .speedo { width: 96px; height: 96px; }
+  .speedo-readout { top: 53px; }
+  .speed-val { font-size: 17px; }
+  .jp-slant-panel {
+    padding: 12px 16px 12px 38px;
+  }
+  .jp-slant-content { gap: 8px; }
+  .jp-menu-stack { gap: 8px; }
+  #ui button.jp-ribbon { padding: 10px 18px 10px 16px; }
+  .jp-map-list {
+    max-height: calc(100vh - 185px);
+    gap: 5px;
+  }
+  #ui button.jp-map-card { padding: 6px 10px; }
+  #ui button.jp-cta, #ui button.jp-back-btn { padding: 9px 14px; font-size: 13px; }
+  .garage-drawer {
+    padding: 10px 14px 10px 34px;
+    gap: 6px;
+  }
+  .garage-drawer-inner { gap: 6px; }
+  .garage-list { gap: 5px; }
+  #ui button.g-item { padding: 6px 10px; }
+  .g-stat-card {
+    padding: 6px 10px;
+    min-width: 180px;
+    transform: skewX(-11deg) rotate(-1.5deg) scale(0.78);
+    transform-origin: top left;
+  }
+}
+@media (max-height: 410px) and (orientation: landscape) {
+  .g-stat-card { display: none; }
+}
+
+/* Portrait phones: menus become a bottom drawer ABOVE the fixed bottom bar, and HUD stacks cleanly with zero overlap. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .jp-hero-left { width: calc(100vw - 32px); bottom: auto; }
   .jp-slant-panel, .garage-drawer {
     top: auto;
     left: 0;
     right: 0;
+    bottom: 44px;
     width: 100%;
     min-width: 0;
-    max-height: 50vh;
-    padding: 18px 16px 14px;
+    max-height: calc(52vh - 44px);
+    padding: 14px 16px 12px;
+    overflow: hidden;
+  }
+  .jp-slant-content {
+    height: 100%;
+    min-height: 0;
+    gap: 8px;
+  }
+  .jp-map-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding: 4px 8px 4px 14px;
+    margin-left: -14px;
+  }
+  #ui button.jp-ribbon.active,
+  #ui button.jp-ribbon:hover:not(:disabled) {
+    transform: skewX(-12deg) rotate(-2deg) translateX(0) scale(1.03);
   }
   .jp-slant-bg { clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 100%); }
-  .g-stat-card { display: none; }
   .jp-prompts { display: none; }
+  .g-stat-card { display: none; }
+
+  /* Portrait Gameplay HUD: clear top row -> progress/cargo -> cue ribbon -> open road -> gauges -> touch */
+  .hud-center {
+    top: calc(var(--st) + 46px);
+    width: min(280px, 84vw);
+  }
+  .cue-ribbon {
+    top: calc(var(--st) + 104px);
+    left: var(--sl);
+    right: var(--sr);
+    transform: none;
+    width: auto;
+    padding: 8px 12px 9px;
+    animation: none;
+  }
+  .corner-warn {
+    top: calc(var(--st) + 104px);
+  }
+  .hud-minimap {
+    top: auto;
+    bottom: calc(var(--sb) + 150px);
+    right: var(--sr);
+    transform: scale(0.74);
+    transform-origin: bottom right;
+  }
+  .hud-bottom-left {
+    bottom: calc(var(--sb) + 150px);
+    left: var(--sl);
+  }
+  .speedo { width: 84px; height: 84px; }
+  .speedo-readout { top: 47px; }
+  .speed-val { font-size: 16px; }
+  .arc-hud {
+    bottom: calc(var(--sb) + 244px);
+    width: min(350px, 92vw);
+    height: 112px;
+  }
+  .arc-side { width: 76px; height: 112px; }
+}
+/* Before the first run the menu holds only PLAY: make it the obvious thing to press. */
+#ui .title-screen.newcomer button.jp-ribbon {
+  padding: 24px 28px 24px 24px;
+}
+#ui .title-screen.newcomer button.jp-ribbon .jp-r-label {
+  font-size: clamp(24px, 3.2vw, 32px);
 }

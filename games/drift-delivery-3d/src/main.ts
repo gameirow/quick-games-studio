@@ -46,7 +46,7 @@ import { DeliveryVehicleRig } from './vehicle';
 import { DriftPhysics, type InputState } from './physics';
 import { DriftVFX } from './vfx';
 import { DriftAudio } from './audio';
-import { GameUI, type GaragePreviewState, type RunSummary, type TutorialCueView } from './ui';
+import { GameUI, isTouchDevice, type GaragePreviewState, type RunSummary, type TutorialCueView } from './ui';
 
 type GameMode = 'title' | 'garage' | 'tutorial' | 'playing' | 'paused' | 'summary';
 
@@ -90,12 +90,18 @@ function shownCargoPieces(): number[] {
 
 let adMuted = false;
 let portalSettingsMuted = false;
+let tabHidden = document.hidden;
 let lastHappyTimeMs = 0;
+let uiRef: GameUI | null = null;
 
 function syncEffectiveMute(): void {
-  const forced = adMuted || portalSettingsMuted;
+  const forced = adMuted || portalSettingsMuted || tabHidden;
   audio.setMuted(forced || save.sfxMuted);
   audio.setMusicMuted(forced || save.musicMuted);
+  uiRef?.updateAudioButtons(
+    adMuted || portalSettingsMuted || save.sfxMuted,
+    adMuted || portalSettingsMuted || save.musicMuted,
+  );
 }
 
 function maybeHappyTime(): void {
@@ -358,6 +364,7 @@ function enterGarageShowroom(): void {
 const TUTORIAL_DURATION = 18.5;
 const TUTORIAL_CHAPTER_STARTS = [0, 4.6, 9.4, 14.0];
 let tutorialTime = 0;
+let tutorialReturnOrder = save.currentOrder;
 const tutorialDemoInput: InputState = { left: false, right: false, drift: false, nitro: false, brake: false };
 
 function startTutorialShowcase(startChapter = 0): void {
@@ -365,6 +372,7 @@ function startTutorialShowcase(startChapter = 0): void {
   audio.silenceVehicle();
   audio.setFocus('play');
   portalSdk.gameplayStop();
+  if (mode !== 'tutorial') tutorialReturnOrder = save.currentOrder;
   mode = 'tutorial';
   garageStage.visible = false;
   track.group.visible = true;
@@ -373,8 +381,9 @@ function startTutorialShowcase(startChapter = 0): void {
   scene.background = streetBgColor;
   scene.fog = streetFog;
 
-  // Load the sweeping closed-loop Tokyo circuit with our hero Stanced Widebody Kei-Truck in full drift trim!
-  loadOrderWorld(ENDLESS_ORDER.id);
+  // Load the sweeping closed-loop Tokyo circuit with our hero Stanced Widebody Kei-Truck in full drift trim
+  // without overwriting save.currentOrder!
+  loadOrderWorld(ENDLESS_ORDER.id, false);
   const demoVeh = VEHICLES[0];
   const demoPaint = PAINT_LIVERIES[0];
   const demoUpgrades = { engine: 4, tires: 3, straps: 2, armor: 2 };
@@ -387,12 +396,17 @@ function startTutorialShowcase(startChapter = 0): void {
   ui.showTutorialShowcase();
 }
 
-function exitTutorialShowcase(): void {
+function exitTutorialShowcase(startPlaying = false): void {
   if (mode !== 'tutorial') return;
   save.sawIntroShowcase = true;
+  save.currentOrder = tutorialReturnOrder;
   persistSave(save);
   ui.hideTutorialShowcase();
   audio.silenceVehicle();
+  if (startPlaying) {
+    startOrder(save.currentOrder);
+    return;
+  }
   audio.setFocus('menu');
   mode = 'title';
   loadOrderWorld(save.currentOrder);
@@ -515,20 +529,23 @@ function stepGradualTutorial(dt: number): void {
     return;
   }
 
+  const touch = isTouchDevice();
+  const driftKey = touch ? 'DRIFT' : 'SPACE';
+  const nitroKey = touch ? 'NITRO' : 'SHIFT';
   const views: Record<1 | 2 | 3 | 4, Omit<TutorialCueView, 'progress' | 'done'>> = {
     1: {
       step: 1,
       total: 4,
-      keys: [{ label: 'A' }, { label: 'D' }],
-      title: 'Steer & Keep Your Boxes',
-      desc: 'Crashes knock boxes off.',
+      keys: touch ? [{ label: '◀' }, { label: '▶' }] : [{ label: 'A' }, { label: 'D' }],
+      title: `Deliver all ${physics.cargoTotal} boxes`,
+      desc: 'Steer to the finish. Crashes knock boxes off.',
     },
     2: {
       step: 2,
       total: 4,
-      keys: [{ label: 'SPACE', tone: 'accent' }, { label: 'A/D' }],
+      keys: [{ label: driftKey, tone: 'accent' }, { label: touch ? '◀ ▶' : 'A/D' }],
       title: 'Drift Big Curves',
-      desc: 'Hold SPACE through a corner, release to boost.',
+      desc: `Hold ${driftKey} through a corner, release to boost.`,
     },
     3: {
       step: 3,
@@ -540,9 +557,9 @@ function stepGradualTutorial(dt: number): void {
     4: {
       step: 4,
       total: 4,
-      keys: [{ label: 'SHIFT', tone: 'cyan' }],
+      keys: [{ label: nitroKey, tone: 'cyan' }],
       title: 'Nitro',
-      desc: 'Hold SHIFT.',
+      desc: `Hold ${nitroKey}.`,
     },
   };
 
@@ -622,12 +639,14 @@ function applyDistrictAtmosphere(order: OrderDef): void {
   }
 }
 
-function loadOrderWorld(orderId: number) {
+function loadOrderWorld(orderId: number, persistOrder = true) {
   const next = resolveOrder(orderId);
   const orderChanged = next.id !== activeOrder.id;
   activeOrder = next;
-  save.currentOrder = next.id;
-  persistSave(save);
+  if (persistOrder) {
+    save.currentOrder = next.id;
+    persistSave(save);
+  }
 
   const song = audio.setOrderKey(activeOrder.id);
   applyDistrictAtmosphere(activeOrder);
@@ -678,8 +697,30 @@ function snapCameraToVehicle(): void {
   camera.lookAt(camLook);
 }
 
-/** True while the pre-drive "deliver the boxes" card is up (the run is held in 'paused' mode). */
-let briefOpen = false;
+/**
+ * For filming preview videos (?clip=1&auto=1, no UI): the test drive's autopilot. It aims at the
+ * road ahead, drifts when a bend needs more turn than grip gives, and uses nitro on the straights.
+ */
+const clipAutopilot = clipMode && params.get('auto') === '1';
+function driveClipAutopilot(): void {
+  const lookM = 10 + physics.speed * 0.6;
+  const target = track.sampleAtS(physics.trackS + lookM).pos;
+  let ang = Math.atan2(target.x - physics.x, target.z - physics.z) - physics.travelYaw;
+  while (ang > Math.PI) ang -= Math.PI * 2;
+  while (ang < -Math.PI) ang += Math.PI * 2;
+  const req = (2 * physics.speed * Math.sin(ang)) / lookM;
+  if (Math.abs(req) > 0.8) input.drift = true;
+  else if (Math.abs(req) < 0.45) input.drift = false;
+  if (input.drift && physics.isDrifting) {
+    const into = req * physics.driftDir;
+    input.left = physics.driftDir > 0 ? into > 0.75 : into < 0.3;
+    input.right = physics.driftDir < 0 ? into > 0.75 : into < 0.3;
+  } else {
+    input.left = req > 0.15;
+    input.right = req < -0.15;
+  }
+  input.nitro = !input.drift && Math.abs(req) < 0.2 && physics.nitro > 30;
+}
 
 function beginActiveDrive(): void {
   clearInput();
@@ -689,29 +730,14 @@ function beginActiveDrive(): void {
   }
   ui.setMinimapTrack(activeOrder, track.samples);
   ui.showGameplay(activeOrder);
-  // New players get a plain "what am I doing?" card before the truck moves.
-  if (!clipMode && save.runsCompleted < 2) {
-    mode = 'paused';
-    briefOpen = true;
-    ui.showMissionBrief(activeOrder, closeMissionBrief);
-    return;
-  }
-  goLive();
-}
-
-function goLive(): void {
   mode = 'playing';
   audio.setFocus('play');
   portalSdk.gameplayStart();
   startGradualTutorial();
-}
-
-function closeMissionBrief(): void {
-  if (!briefOpen) return;
-  briefOpen = false;
-  clearInput();
-  ui.hideModal();
-  goLive();
+  // New players drive at once; the goal is one short line, not a card to click away.
+  if (!clipMode && tutStep === 0 && save.runsCompleted < 2 && !activeOrder.isEndless) {
+    ui.showGoal(`Deliver all ${getCargoDef().pieces} boxes to the finish!`);
+  }
 }
 
 function startOrder(orderId: number): void {
@@ -837,8 +863,10 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
   }
 
   persistSave(save);
-  void leaderboard.submitScore('global', score, save.selectedVehicle);
-  void leaderboard.submitScore('daily', score, save.selectedVehicle);
+  if (ONLINE_LEADERBOARD_ENABLED) {
+    void leaderboard.submitScore('global', score, save.selectedVehicle);
+    void leaderboard.submitScore('daily', score, save.selectedVehicle);
+  }
 
   const adsAllowed = ADS_ENABLED && portalSdk.lastAdError !== 'adsDisabled';
   lastSummary = {
@@ -902,7 +930,11 @@ const ui = new GameUI(
     },
     onCloseTutorial: () => {
       audio.playClick();
-      exitTutorialShowcase();
+      exitTutorialShowcase(false);
+    },
+    onPlayFromTutorial: () => {
+      audio.playClick();
+      exitTutorialShowcase(true);
     },
     onSeekTutorial: (ch) => {
       audio.playClick();
@@ -1069,20 +1101,14 @@ const ui = new GameUI(
     onToggleSfx: () => {
       save.sfxMuted = !save.sfxMuted;
       syncEffectiveMute();
-      ui.updateAudioButtons(save.sfxMuted, save.musicMuted);
       persistSave(save);
     },
     onToggleMusic: () => {
       save.musicMuted = !save.musicMuted;
       syncEffectiveMute();
-      ui.updateAudioButtons(save.sfxMuted, save.musicMuted);
       persistSave(save);
     },
     onPauseToggle: () => {
-      if (briefOpen) {
-        closeMissionBrief();
-        return;
-      }
       if (mode === 'playing') {
         clearInput();
         mode = 'paused';
@@ -1112,10 +1138,12 @@ const ui = new GameUI(
   input,
   clipMode,
 );
+uiRef = ui;
+ui.ranksEnabled = ONLINE_LEADERBOARD_ENABLED;
 
 audio.init(save.sfxMuted, save.musicMuted);
 audio.setOrderKey(activeOrder.id);
-ui.updateAudioButtons(save.sfxMuted, save.musicMuted);
+syncEffectiveMute();
 ui.setLowFx(lowDetail);
 
 // Keyboard Bindings (SHIFT = Nitro, SPACE = Drift, WASD/Arrows = Steer, R = Instant Retry)
@@ -1152,10 +1180,6 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (briefOpen) {
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') closeMissionBrief();
-    return;
-  }
   if ((mode === 'playing' || mode === 'summary') && e.code === 'KeyR') {
     startOrder(activeOrder.id);
     return;
@@ -1181,8 +1205,13 @@ window.addEventListener('keydown', (e) => {
 // Browsers only allow sound after the player touches something: start the song on the first click, tap or key.
 window.addEventListener('pointerdown', () => audio.unlockAndStartMusic(), { once: true });
 window.addEventListener('keydown', () => audio.unlockAndStartMusic(), { once: true });
+// iOS only lets audio resume from touchend/click, and can suspend it again after a call or app switch.
+for (const type of ['touchend', 'click'] as const) {
+  window.addEventListener(type, () => audio.resumeIfNeeded(), { passive: true });
+}
 window.addEventListener('keyup', (e) => setKey(e.code, false));
 window.addEventListener('blur', () => clearInput());
+window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -1193,17 +1222,18 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
+  tabHidden = document.hidden;
+  if (tabHidden) {
     clearInput();
     audio.silenceVehicle();
-    audio.setMuted(true);
+    syncEffectiveMute();
     if (mode === 'playing') {
       mode = 'paused';
       portalSdk.gameplayStop();
       ui.openPause(Boolean(activeOrder.isEndless));
     }
   } else {
-    audio.setMuted(save.sfxMuted);
+    syncEffectiveMute();
   }
 });
 
@@ -1361,7 +1391,7 @@ void portalSdk
     onResume: () => {
       adMuted = false;
       syncEffectiveMute();
-      if (mode === 'paused' && !briefOpen) mode = 'playing';
+      if (mode === 'paused') mode = 'playing';
     },
     onMute: (m) => {
       adMuted = m;
@@ -1375,7 +1405,10 @@ void portalSdk
       Object.assign(save, cloudSave);
       syncEffectiveMute();
       ui.updateAudioButtons(save.sfxMuted, save.musicMuted);
-      if (mode === 'title') ui.showTitle(save);
+      if (mode === 'title') {
+        loadOrderWorld(save.currentOrder);
+        ui.showTitle(save);
+      }
     }
     if (portalSdk.portal === 'crazygames') {
       try {
@@ -1402,6 +1435,7 @@ void portalSdk
         /* SDK settings unavailable on this host */
       }
     }
+    ui.refreshTouchVisibility();
     portalSdk.loadingFinished();
     if (ONLINE_LEADERBOARD_ENABLED) void leaderboard.syncPortalIdentity();
   });
@@ -1444,6 +1478,38 @@ if (import.meta.env.DEV) {
   getTrack: () => track,
   getTraffic: () => traffic,
   input,
+  /** Filming: put the truck on the racing line at speed, `leadSec` short of a point on the lap (cargo untouched). */
+  placeAt: (frac: number, leadSec: number, speed = 27) => {
+    const s = Math.max(12, frac * track.totalLength - speed * leadSec);
+    const at = track.sampleAtS(s);
+    const yaw = Math.atan2(at.tangent.x, at.tangent.z);
+    physics.x = at.pos.x;
+    physics.z = at.pos.z;
+    physics.y = 0;
+    physics.travelYaw = yaw;
+    physics.heading = yaw;
+    physics.speed = speed;
+    physics.vx = Math.sin(yaw) * speed;
+    physics.vz = Math.cos(yaw) * speed;
+    physics.trackS = s;
+    physics.lateral = 0;
+    for (let i = 0; i < 30; i++) traffic.update(1 / 60, physics.x, physics.z, true);
+    snapCameraToVehicle();
+    return { trackS: s, total: track.totalLength };
+  },
+  /** Filming: where on the lap (0–1) the tightest bend between two points is. */
+  sharpestBend: (from: number, to: number) => {
+    let best = from;
+    let bestK = 0;
+    for (let f = from; f <= to; f += 0.002) {
+      const k = Math.abs(track.sampleAtS(f * track.totalLength).curvature);
+      if (k > bestK) {
+        bestK = k;
+        best = f;
+      }
+    }
+    return best;
+  },
   testAudio: () => {
     audio.unlockAndStartMusic();
     const songs = [];
@@ -1540,6 +1606,7 @@ function animate(now: number): void {
   }
 
   if (mode === 'playing') {
+    if (clipAutopilot) driveClipAutopilot();
     // Frame-exact smooth sub-stepping (ZERO 0-step/2-step stutter or car vibration on 60/120/144Hz monitors!)
     const subSteps = dt > 0.024 ? 2 : 1;
     const stepDt = dt / subSteps;
@@ -1784,15 +1851,17 @@ function animate(now: number): void {
     garagePop = Math.max(0, garagePop - rawDt * 2.6);
     turntableGroup.rotation.y = garageYaw;
 
-    const isMobileLayout = window.innerWidth <= 860;
-    // Center the vehicle & turntable dead-center in the garage bay!
-    const xOffset = 0;
-    const targetFov = isMobileLayout ? 48 : 40;
+    const isPortrait = window.innerWidth <= 860 && window.innerHeight > window.innerWidth;
+    const isCompactLandscape = !isPortrait && (window.innerWidth <= 920 || window.innerHeight <= 500);
+    // Frame the vehicle in the open viewport region (left of right-side drawer in landscape, above bottom drawer in portrait)
+    const xOffset = isPortrait ? 0 : isCompactLandscape ? 1.25 : 1.55;
+    const targetFov = isPortrait ? 48 : isCompactLandscape ? 44 : 40;
+    const camDist = isPortrait ? garageZoomDist + 2.5 : isCompactLandscape ? garageZoomDist + 0.9 : garageZoomDist + 0.35;
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, rawDt * 7));
     camera.updateProjectionMatrix();
 
-    desiredCamPos.set(xOffset, isMobileLayout ? 2.6 : 2.38, garageZoomDist);
-    desiredCamLook.set(xOffset, isMobileLayout ? 0.72 : 1.05, 0);
+    desiredCamPos.set(xOffset, isPortrait ? 2.2 : 2.38, camDist);
+    desiredCamLook.set(xOffset, isPortrait ? -0.35 : 1.02, 0);
     camera.position.lerp(desiredCamPos, Math.min(1, rawDt * 8));
     camera.lookAt(desiredCamLook);
   } else if (mode === 'title' || mode === 'summary') {

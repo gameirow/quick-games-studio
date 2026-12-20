@@ -82,6 +82,7 @@ export interface UIHandlers {
   onPreviewGarage: (preview: GaragePreviewState) => void;
   onOpenTutorial: () => void;
   onCloseTutorial: () => void;
+  onPlayFromTutorial: () => void;
   onSeekTutorial: (chapterIdx: number) => void;
   onReplayTutorial: () => void;
   onReplayTips: () => void;
@@ -171,6 +172,21 @@ interface ScreenRect {
   right: number;
   top: number;
   bottom: number;
+}
+
+/**
+ * Phone or tablet? CrazyGames tells us (its rules say to use that, not touch detection or window size).
+ * Elsewhere: a finger and no mouse or trackpad.
+ */
+export function isTouchDevice(): boolean {
+  const w = window as unknown as { CrazyGames?: { SDK?: { user?: { systemInfo?: { device?: { type?: string } } } } } };
+  try {
+    const type = w.CrazyGames?.SDK?.user?.systemInfo?.device?.type;
+    if (type) return type !== 'desktop';
+  } catch {
+    /* SDK not ready */
+  }
+  return window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
 }
 
 function padOrderNum(id: number): string {
@@ -321,6 +337,8 @@ export class GameUI {
   private previewPaintId = 'sunset';
   private previewPartId: UpgradeDef['id'] = 'engine';
   private toastTimer = 0;
+  /** Only with the real online leaderboard: offline it would list made-up players. */
+  public ranksEnabled = true;
   private popupSlot = 0;
   private playerRect: ScreenRect | null = null;
   private spinnerRaf = 0;
@@ -536,6 +554,7 @@ export class GameUI {
 
   public showTitle(save: SaveData, view?: 'main' | 'maps'): void {
     this.hideModal();
+    this.clearGoalBanner();
     this.garageEl.classList.add('hidden');
     this.tutorialEl.classList.add('hidden');
     this.setTutorialCue(null);
@@ -561,6 +580,9 @@ export class GameUI {
     const cup2Cleared = deliveryOrders.filter((o) => o.cup === 2 && (save.orderMedals[o.id] ?? 'none') !== 'none').length;
     const cup2Unlocked = save.highestOrder >= 7;
     const shopReady = hasAffordableUpgradeOrVehicle(save.coins, save.unlockedVehicles, save.upgrades);
+    // Before the first run, the menu is just the logo and PLAY.
+    const newcomer = save.runsCompleted === 0;
+    this.titleEl.classList.toggle('newcomer', newcomer);
 
     let rightPanelHtml = '';
     if (this.titleView === 'main') {
@@ -578,13 +600,13 @@ export class GameUI {
               <span class="jp-r-sub">${esc(stageShort)}</span>
             </span>
           </button>
-          <button class="jp-ribbon" id="btn-maps">
+          ${newcomer ? '' : `<button class="jp-ribbon" id="btn-maps">
             <span class="jp-ribbon-in">
               <span class="jp-r-left">
                 <span class="jp-r-icon">🗾</span>
                 <span class="jp-r-label">MAP SELECT</span>
               </span>
-              <span class="jp-r-sub">${totalCleared}/${deliveryOrders.length} CLEARED · 2 CUPS</span>
+              <span class="jp-r-sub">${totalCleared}/${deliveryOrders.length} CLEARED</span>
             </span>
           </button>
           <button class="jp-ribbon ${shopReady.any ? 'upgrade-ready' : ''}" id="btn-garage">
@@ -593,7 +615,7 @@ export class GameUI {
                 <span class="jp-r-icon">🔧</span>
                 <span class="jp-r-label">GARAGE</span>
               </span>
-              <span class="jp-r-sub">${shopReady.vehicle ? '<span class="jp-ready-tag">NEW RIDE!</span>' : shopReady.part ? '<span class="jp-ready-tag">UPGRADE!</span>' : 'ガレージ'}</span>
+              <span class="jp-r-sub">${shopReady.vehicle ? '<span class="jp-ready-tag">NEW RIDE!</span>' : shopReady.part ? '<span class="jp-ready-tag">UPGRADE!</span>' : ''}</span>
             </span>
           </button>
           <button class="jp-ribbon" id="btn-tutorial">
@@ -602,9 +624,8 @@ export class GameUI {
                 <span class="jp-r-icon">🎬</span>
                 <span class="jp-r-label">TUTORIAL</span>
               </span>
-              <span class="jp-r-sub">チュートリアル</span>
             </span>
-          </button>
+          </button>`}
         </div>
       `;
     } else {
@@ -665,22 +686,21 @@ export class GameUI {
         <div class="title-brand">
           <div class="jp-eyebrow-ribbon"><span>ドリフト配達 · ${esc(theme.weatherLabel)}</span></div>
           <h1 class="title-logo">DRIFT DELIVERY<span>3D</span></h1>
-          <div class="jp-status-strip">
+          ${newcomer ? '' : `<div class="jp-status-strip">
             <div class="jp-skew-pill gold"><span>🪙 ${save.coins.toLocaleString()}</span></div>
             <div class="jp-skew-pill"><span>${esc(veh.name)}</span></div>
-          </div>
+          </div>`}
         </div>
 
-        <div class="jp-stage-nameplate">
+        ${newcomer ? '' : `<div class="jp-stage-nameplate">
           <div class="jp-stage-nameplate-inner jp-stage-row">
             <div class="jp-stage-preview">${previewSvg}</div>
             <div class="jp-stage-copy">
               <small>CUP ${order.cup} · ${esc(order.jpLabel)}</small>
               <strong>${cargo.icon} ${padOrderNum(order.id)} · ${esc(order.name)}</strong>
-              <em>${esc(order.subtitle)}</em>
             </div>
           </div>
-        </div>
+        </div>`}
       </div>
 
       <div class="jp-slant-panel">
@@ -697,11 +717,11 @@ export class GameUI {
           <span class="jp-prompt"><span class="jp-keycap">SPACE</span> DRIFT</span>
           <span class="jp-prompt"><span class="jp-keycap">SHIFT</span> NITRO</span>
         </div>
-        <div class="jp-bottom-links">
+        ${newcomer ? '' : `<div class="jp-bottom-links">
           <button class="jp-foot-btn" id="btn-contracts"><span>Missions</span></button>
           <button class="jp-foot-btn ${daily.canClaim ? 'notify' : ''}" id="btn-daily"><span>Daily${daily.canClaim ? ' •' : ''}</span></button>
-          <button class="jp-foot-btn" id="btn-lb"><span>Ranks</span></button>
-        </div>
+          ${this.ranksEnabled ? `<button class="jp-foot-btn" id="btn-lb"><span>Ranks</span></button>` : ''}
+        </div>`}
       </div>
     `;
 
@@ -796,18 +816,20 @@ export class GameUI {
 
       <div class="jp-bottom-bar">
         <div class="jp-bottom-links">
+          <button class="jp-foot-btn" id="tut-back"><span>◀ MENU</span></button>
           <button class="jp-foot-btn" id="tut-replay"><span>↻ REPLAY</span></button>
         </div>
         <div class="jp-prompts">
-          <span class="jp-prompt"><span class="jp-keycap">ESC</span> SKIP DEMO</span>
+          <span class="jp-prompt"><span class="jp-keycap">ESC</span> BACK</span>
         </div>
         <div class="jp-bottom-links">
-          <button class="jp-foot-btn notify" id="tut-skip"><span>PLAY NOW ▶</span></button>
+          <button class="jp-foot-btn notify" id="tut-play"><span>PLAY NOW ▶</span></button>
         </div>
       </div>
     `;
 
-    this.tutorialEl.querySelector('#tut-skip')!.addEventListener('click', () => this.handlers.onCloseTutorial());
+    this.tutorialEl.querySelector('#tut-back')!.addEventListener('click', () => this.handlers.onCloseTutorial());
+    this.tutorialEl.querySelector('#tut-play')!.addEventListener('click', () => this.handlers.onPlayFromTutorial());
     this.tutorialEl.querySelector('#tut-replay')!.addEventListener('click', () => this.handlers.onReplayTutorial());
     this.tutorialEl.querySelectorAll('[data-tut-ch]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -933,8 +955,7 @@ export class GameUI {
 
   public refreshTouchVisibility(): void {
     const hudVisible = !this.root.querySelector('#hud-top')!.classList.contains('hidden');
-    const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
-    this.touchWrap.classList.toggle('show', hudVisible && isTouch);
+    this.touchWrap.classList.toggle('show', hudVisible && isTouchDevice());
   }
 
   private setHudVisible(v: boolean): void {
@@ -1052,7 +1073,16 @@ export class GameUI {
     window.setTimeout(() => el.remove(), 860);
   }
 
+  public clearGoalBanner(): void {
+    if (this.toastEl.classList.contains('goal')) {
+      this.toastEl.classList.add('hidden');
+      this.toastEl.classList.remove('goal');
+      this.toastTimer = 0;
+    }
+  }
+
   public showToast(msg: string): void {
+    this.toastEl.classList.remove('goal');
     this.toastEl.textContent = msg;
     this.toastEl.classList.remove('hidden');
     this.toastTimer = 2.6;
@@ -1305,6 +1335,7 @@ export class GameUI {
   public openGarage(save: SaveData, resetPreview = false): void {
     this.titleEl.classList.add('hidden');
     this.hideModal();
+    this.clearGoalBanner();
     this.setHudVisible(false);
     this.garageEl.classList.remove('hidden');
 
@@ -1703,32 +1734,12 @@ export class GameUI {
    * Pre-drive mission card: says plainly what the goal is (get the boxes to the finish) before the
    * truck moves. The run waits behind it until the player presses GO (or Space / Enter).
    */
-  public showMissionBrief(order: OrderDef, onGo: () => void): void {
-    const cargo = CARGOS[order.cargoId];
-    const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
-    const controls = isTouch
-      ? `<span class="brief-key">◀ ▶</span> steer <span class="brief-key">DRIFT</span> slide round corners <span class="brief-key">⚡</span> nitro`
-      : `<span class="brief-key">A</span><span class="brief-key">D</span> steer <span class="brief-key">SPACE</span> drift <span class="brief-key">SHIFT</span> nitro`;
-    const goal = order.isEndless
-      ? `Keep your ${cargo.pieces} boxes on the truck for as many laps as you can.`
-      : `Carry your <b>${cargo.pieces} boxes</b> once around the track to the <b>🏁 finish gate</b>.`;
-
-    this.modalEl.classList.remove('hidden');
-    this.modalEl.innerHTML = `
-      <div class="modal-panel jp-modal-compact brief-panel">
-        <div class="jp-modal-body">
-          <div class="brief-title">📦 DELIVER THE BOXES!</div>
-          <ul class="brief-list">
-            <li><span class="brief-ico">🚚</span><span>${goal}</span></li>
-            <li><span class="brief-ico">💥</span><span>Crashes knock boxes off. Lose them all and the delivery fails.</span></li>
-            ${order.isEndless ? '' : `<li><span class="brief-ico">⏱</span><span>Make it before the timer runs out.</span></li>`}
-          </ul>
-          <div class="brief-controls">${controls}</div>
-          <button class="jp-m-cta brief-go" id="brief-go"><span>GO! ▶</span></button>
-        </div>
-      </div>
-    `;
-    this.modalEl.querySelector('#brief-go')!.addEventListener('click', () => onGo());
+  /** One short goal line under the top HUD while a new player's first runs start. */
+  public showGoal(msg: string): void {
+    this.toastEl.textContent = msg;
+    this.toastEl.classList.add('goal');
+    this.toastEl.classList.remove('hidden');
+    this.toastTimer = 3.6;
   }
 
   public hideModal(): void {
