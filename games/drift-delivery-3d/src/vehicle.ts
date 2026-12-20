@@ -1184,9 +1184,10 @@ export class DeliveryVehicleRig {
     this.root.position.set(params.x, params.y, params.z);
     this.root.rotation.y = params.heading;
 
-    this.shadowMesh.position.y = Math.max(0.05, 0.05 - params.y);
+    this.shadowMesh.position.y = 0.05 - params.y;
     const shadowScale = Math.max(0.45, 1 - params.y * 0.12);
     this.shadowMesh.scale.set(0.88 * shadowScale, 1, 1.38 * shadowScale);
+    this.shadowMesh.visible = this.currentLowDetail && params.y < 1.1;
 
     // heading already includes travelYaw + slipAngle; keep chassis yaw crisp and add smooth hop without shaking camera!
     this.chassis.rotation.y = 0;
@@ -1207,11 +1208,12 @@ export class DeliveryVehicleRig {
       tl.color.setHex(params.isBraking || params.isDrifting ? 0xffd0d6 : 0xffffff);
     }
 
-    // Diegetic Drift-Tier & Nitro Underglow beneath the truck!
-    const showUnderglow = (params.driftTier > 0 || params.isUsingNitro || params.boostTimer > 0) && !params.truckExploded;
+    // Diegetic Drift-Tier & Nitro Underglow beneath the truck (hidden while airborne over bridge gaps)
+    const showUnderglow =
+      (params.driftTier > 0 || params.isUsingNitro || params.boostTimer > 0) && !params.truckExploded && params.y < 0.35;
     this.underglowMesh.visible = showUnderglow;
     if (showUnderglow) {
-      this.underglowMesh.position.y = Math.max(0.065, 0.065 - params.y);
+      this.underglowMesh.position.y = 0.065 - params.y;
       const pulse = 0.94 + Math.sin(params.elapsed * 18) * 0.09;
       this.underglowMesh.scale.set(0.88 * pulse, 1, 1.32 * pulse);
       if (params.isUsingNitro) {

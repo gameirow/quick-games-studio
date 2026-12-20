@@ -524,6 +524,21 @@ export class TrafficSystem {
     }
   }
 
+  /** Clear traffic cars away from a revive/respawn position so the player is never spawn-hit. */
+  public clearNear(px: number, pz: number, radius = 28): void {
+    const rSq = radius * radius;
+    const len = this.track.totalLength;
+    for (const c of this.cars) {
+      const dx = px - c.x;
+      const dz = pz - c.z;
+      if (dx * dx + dz * dz < rSq) {
+        c.s = this.track.closedLoop ? (c.s + 70) % len : Math.min(this.track.finishS - 30, c.s + 70);
+        c.hitCooldown = 1.5;
+        c.nearMissCooldown = 1.5;
+      }
+    }
+  }
+
   public checkPlayerInteractions(px: number, py: number, pz: number, playerSpeed: number): TrafficInteractionResult {
     const res: TrafficInteractionResult = { hit: null, nearMiss: null, startledPed: null };
 
@@ -536,15 +551,30 @@ export class TrafficSystem {
         const dx = px - c.x;
         const dz = pz - c.z;
         const distSq = dx * dx + dz * dz;
-        const hitDist = 2.45;
-        const grazeDist = 4.35;
+        if (distSq > 5.8 * 5.8) continue;
 
-        if (distSq < hitDist * hitDist && c.hitCooldown <= 0) {
+        // Oriented 2D box test in the traffic car's local forward/right frame so clean side-by-side
+        // lane passes never trigger phantom hits while front/rear bumpers match the real car length.
+        const fx = Math.sin(c.yaw);
+        const fz = Math.cos(c.yaw);
+        const rx = fz;
+        const rz = -fx;
+        const localFwd = dx * fx + dz * fz;
+        const localLat = dx * rx + dz * rz;
+        const hitHalfW = c.halfW + 0.85;
+        const hitHalfL = c.halfL + 1.55;
+
+        if (Math.abs(localLat) < hitHalfW && Math.abs(localFwd) < hitHalfL && c.hitCooldown <= 0) {
           c.hitCooldown = 0.7;
           c.nearMissCooldown = 1.5;
           const dist = Math.max(0.1, Math.sqrt(distSq));
           res.hit = { x: c.x, z: c.z, pushX: dx / dist, pushZ: dz / dist };
-        } else if (distSq < grazeDist * grazeDist && c.nearMissCooldown <= 0 && playerSpeed > 22) {
+        } else if (
+          Math.abs(localLat) < hitHalfW + 1.85 &&
+          Math.abs(localFwd) < hitHalfL + 1.4 &&
+          c.nearMissCooldown <= 0 &&
+          playerSpeed > 22
+        ) {
           c.nearMissCooldown = 2.2;
           res.nearMiss = { x: c.x, z: c.z };
         }

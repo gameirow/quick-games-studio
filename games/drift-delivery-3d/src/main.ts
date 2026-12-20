@@ -91,6 +91,8 @@ function shownCargoPieces(): number[] {
 let adMuted = false;
 let portalSettingsMuted = false;
 let tabHidden = document.hidden;
+let pausedBySdk = false;
+let adInFlight = false;
 let lastHappyTimeMs = 0;
 let uiRef: GameUI | null = null;
 
@@ -460,6 +462,10 @@ function exitGarageShowroom(): void {
     scene.fog = streetFog;
   }
   mode = 'title';
+  pausedBySdk = false;
+  finishSummaryTimer = -1;
+  spillSummaryTimer = -1;
+  uiRef?.cancelSpinner(true);
   audio.silenceVehicle();
   audio.setFocus('menu');
   portalSdk.gameplayStop();
@@ -741,6 +747,8 @@ function beginActiveDrive(): void {
 }
 
 function startOrder(orderId: number): void {
+  ui.cancelSpinner(true);
+  pausedBySdk = false;
   const target = ORDERS.find((o) => o.id === orderId) ?? ORDERS[0];
   const safeId = isOrderUnlocked(target, save.highestOrder) ? target.id : 1;
   save.currentOrder = safeId;
@@ -981,46 +989,61 @@ const ui = new GameUI(
       finalizeRun(true, 'cashed_out');
     },
     onReviveAd: () => {
-      void portalSdk.showRewardedAd().then((ok) => {
-        if (!ok) {
-          ui.showToast('Ad unavailable right now');
-          if (lastSummary) {
-            lastSummary.canRevive = false;
-            ui.showSummary(lastSummary, save);
+      if (adInFlight || usedReviveThisRun) return;
+      adInFlight = true;
+      void portalSdk
+        .showRewardedAd()
+        .then((ok) => {
+          if (!ok) {
+            ui.showToast('Ad unavailable right now');
+            if (lastSummary) {
+              lastSummary.canRevive = false;
+              ui.showSummary(lastSummary, save);
+            }
+            return;
           }
-          return;
-        }
-        usedReviveThisRun = true;
-        physics.reviveTruckAndCargo(track);
-        mode = 'playing';
-        audio.setFocus('play');
-        portalSdk.gameplayStart();
-        ui.showGameplay(activeOrder);
-        ui.showToast('🛠️ REPAIRED & CARGO RESTORED!');
-      });
+          usedReviveThisRun = true;
+          physics.reviveTruckAndCargo(track);
+          traffic.clearNear(physics.x, physics.z, 28);
+          mode = 'playing';
+          pausedBySdk = false;
+          audio.setFocus('play');
+          portalSdk.gameplayStart();
+          ui.showGameplay(activeOrder);
+          ui.showToast('🛠️ REPAIRED & CARGO RESTORED!');
+        })
+        .finally(() => {
+          adInFlight = false;
+        });
     },
     onDoubleAd: () => {
-      if (!lastSummary || doubledThisRun) return;
-      void portalSdk.showRewardedAd().then((ok) => {
-        if (!ok || !lastSummary) {
-          ui.showToast('Ad unavailable right now');
-          if (lastSummary) {
-            lastSummary.canDoubleAd = false;
-            ui.showSummary(lastSummary, save);
+      if (adInFlight || !lastSummary || doubledThisRun) return;
+      adInFlight = true;
+      void portalSdk
+        .showRewardedAd()
+        .then((ok) => {
+          if (!ok || !lastSummary) {
+            ui.showToast('Ad unavailable right now');
+            if (lastSummary) {
+              lastSummary.canDoubleAd = false;
+              ui.showSummary(lastSummary, save);
+            }
+            return;
           }
-          return;
-        }
-        doubledThisRun = true;
-        save.coins += lastSummary.totalCash;
-        save.totalEarned += lastSummary.totalCash;
-        persistSave(save);
-        audio.playUpgrade();
-        lastSummary.totalCash *= 2;
-        lastSummary.spinnerBonus = 0; // Don't respin reel
-        lastSummary.canDoubleAd = false;
-        ui.showToast('💰 2× CASH CLAIMED!');
-        ui.showSummary(lastSummary, save);
-      });
+          doubledThisRun = true;
+          save.coins += lastSummary.totalCash;
+          save.totalEarned += lastSummary.totalCash;
+          persistSave(save);
+          audio.playUpgrade();
+          lastSummary.totalCash *= 2;
+          lastSummary.spinnerBonus = 0; // Don't respin reel
+          lastSummary.canDoubleAd = false;
+          ui.showToast('💰 2× CASH CLAIMED!');
+          ui.showSummary(lastSummary, save);
+        })
+        .finally(() => {
+          adInFlight = false;
+        });
     },
     onSpinnerTick: (p) => audio.playSpinnerTick(p),
     onSpinnerComplete: (bonus) => {
@@ -1176,7 +1199,12 @@ window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') ui.hideModal();
       return;
     }
+    if (e.code === 'Escape' && ui.isMapSelectOpen()) {
+      ui.showTitle(save, 'main');
+      return;
+    }
     if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
       startOrder(save.currentOrder);
     }
     return;
@@ -1391,12 +1419,18 @@ void portalSdk
     onPause: () => {
       adMuted = true;
       syncEffectiveMute();
-      if (mode === 'playing') mode = 'paused';
+      if (mode === 'playing') {
+        pausedBySdk = true;
+        mode = 'paused';
+      }
     },
     onResume: () => {
       adMuted = false;
       syncEffectiveMute();
-      if (mode === 'paused') mode = 'playing';
+      if (mode === 'paused' && pausedBySdk) {
+        pausedBySdk = false;
+        mode = 'playing';
+      }
     },
     onMute: (m) => {
       adMuted = m;

@@ -495,6 +495,10 @@ export class GameUI {
     return !this.modalEl.classList.contains('hidden');
   }
 
+  public isMapSelectOpen(): boolean {
+    return !this.titleEl.classList.contains('hidden') && this.titleView === 'maps';
+  }
+
   /** Render or hide the progressive non-blocking in-drive animated instruction cue! */
   public setTutorialCue(cue: TutorialCueView | null): void {
     if (!cue) {
