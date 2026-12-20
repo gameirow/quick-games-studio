@@ -7,6 +7,7 @@ import { IGLOOS, iglooGeometry, insideIgloo } from './igloo.ts';
 import { acaciaGeometry, insideAcacia } from './acacia.ts';
 import { bedGeometry, benchGeometry, fountainGeometry, fountainWater, insideFountain, lampGeometry, parkSpots, plazaGeometry, FOUNTAIN } from './park.ts';
 import { LOOK, type Look } from './look.ts';
+import { fadeGlows } from './rig.ts';
 import { FIELD } from './tuning.ts';
 
 export const EYE = new THREE.Vector3(...FIELD.eye), PEN = FIELD.pen;
@@ -134,7 +135,10 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
 
   const tint = new THREE.Color(), tintRed = new THREE.Color(1.05, 0.72, 0.62); let now = look, panic = 0, fogK = 0;
   const swap = (url: string): Promise<boolean> => !back ? Promise.resolve(false) : new THREE.TextureLoader().loadAsync(url).then((map) => { const old = back.material.map!; map.colorSpace = old.colorSpace; map.wrapS = old.wrapS; map.anisotropy = old.anisotropy; map.repeat.copy(old.repeat); map.offset.copy(old.offset); back.material.map = map; back.material.needsUpdate = true; old.dispose(); return true; }).catch(() => false);
-  const applyFog = () => { fog.near = THREE.MathUtils.lerp(now.fog.near, 24, fogK); fog.far = THREE.MathUtils.lerp(now.fog.far, 82, fogK); };
+  // Haunted Swamp's fog banks: at full strength nothing past ~30 m shows, and a veil of the fog's colour hides the painting and sky behind
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  veil.material.color = fog.color; veil.position.copy(EYE); veil.renderOrder = -0.5; veil.visible = false; scene.add(veil);
+  const applyFog = () => { fog.near = THREE.MathUtils.lerp(now.fog.near, 4, fogK); fog.far = THREE.MathUtils.lerp(now.fog.far, 30, fogK); veil.visible = fogK > 0.001; veil.material.opacity = Math.min(0.9, fogK * 1.1); fadeGlows(fogK); };
   const setFogWave = (k: number) => { fogK = k; applyFog(); };
   const setPanic = (k: number) => { panic = red.value = k; fog.color.lerpColors(day, warm, k); hemi.color.lerpColors(hemiDay, hemiRed, k); back?.material.color.lerpColors(tint, tintRed, k); };
   const dress = (l: Look) => {

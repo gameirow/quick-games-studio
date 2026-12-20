@@ -4,7 +4,8 @@ import { PLACE_IDS } from './save.ts';
 
 export type PlaceId = (typeof PLACE_IDS)[number];
 /** Right animals ever caught, over all places, that open each place. */
-export const OPEN: Record<PlaceId, number> = { farm: 0, night: 40, bay: 120, moon: 250, savanna: 380, dino: 520, city: 680, swamp: 850 };
+/** Right animals ever needed to open each place: a new one every few rounds for a young player catching ~10 a round (Swamp after ~35 rounds). */
+export const OPEN: Record<PlaceId, number> = { farm: 0, night: 20, bay: 50, moon: 90, savanna: 140, dino: 200, city: 270, swamp: 350 };
 export const NAME: Record<PlaceId, string> = { farm: 'Sunny Farm', night: 'Farm at Night', bay: 'Frozen Bay', moon: 'Moon Farm', savanna: 'Savanna', dino: 'Dino Valley', city: 'Runaway City', swamp: 'Haunted Swamp' };
 export const ICON: Record<PlaceId, string> = { farm: '☀️', night: '🌙', bay: '❄️', moon: '🪐', savanna: '🦁', dino: '🌋', city: '🏙️', swamp: '👻' };
 /** The picker's chip: one short word. */

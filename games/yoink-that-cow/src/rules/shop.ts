@@ -8,7 +8,7 @@ export type GunId = 'red' | 'moo' | 'cluck' | 'trombone' | 'sweet' | 'flush';
 export type RopeId = 'own' | 'sausages' | 'scarf' | 'lights';
 export type Item = { tab: 'upgrade'; id: Upgrade } | { tab: 'head'; id: HeadId } | { tab: 'gun'; id: GunId } | { tab: 'rope'; id: RopeId };
 
-export const UPGRADE_PRICE: readonly number[] = [300, 600, 1200, 2000, 3500];
+export const UPGRADE_PRICE: readonly number[] = [250, 500, 900, 1500, 2500];
 export const UPGRADES: Record<Upgrade, { name: string; line: string }> = {
   spring: { name: 'Spring', line: 'The plunger flies faster' },
   winch: { name: 'Winch', line: 'The plunger is back sooner' },
@@ -18,17 +18,17 @@ export const UPGRADES: Record<Upgrade, { name: string; line: string }> = {
 };
 export const HEADS: Record<HeadId, { price: number; name: string; line: string }> = {
   classic: { price: 0, name: 'Classic', line: 'Good old rubber' },
-  wide: { price: 1500, name: 'Wide Mouth', line: 'Grabs wider, flies slower' },
-  magnet: { price: 2500, name: 'Coin Magnet', line: 'Pulls nearby coins in & +50% coin value' },
-  toffee: { price: 4000, name: 'Toffee', line: 'One yank less, but sticky when wrong' },
+  wide: { price: 1200, name: 'Wide Mouth', line: 'Grabs wider, flies slower' },
+  magnet: { price: 2000, name: 'Coin Magnet', line: 'Pulls nearby coins in & +50% coin value' },
+  toffee: { price: 3000, name: 'Toffee', line: 'One yank less, but sticky when wrong' },
 };
 /** A design never makes you stronger: shape, plunger, rope and sounds only. */
 export const GUNS: Record<GunId, { price: number; name: string; line: string; rope: 'rope' | 'licorice' | 'chain' }> = {
-  red: { price: 0, name: 'Old Red', line: 'Rubber and rope', rope: 'rope' }, moo: { price: 800, name: 'Moo-zooka', line: 'Moos when you yoink', rope: 'rope' },
-  cluck: { price: 1500, name: 'Cluck Cannon', line: 'Squeaks when you yoink', rope: 'rope' }, trombone: { price: 2500, name: 'Slide Trombone', line: 'Plays when you yoink', rope: 'rope' },
-  sweet: { price: 4000, name: 'Sweet Tooth', line: 'Pops and crunches', rope: 'licorice' }, flush: { price: 6000, name: 'Royal Flush', line: 'Flushes when you yoink', rope: 'chain' },
+  red: { price: 0, name: 'Old Red', line: 'Rubber and rope', rope: 'rope' }, moo: { price: 600, name: 'Moo-zooka', line: 'Moos when you yoink', rope: 'rope' },
+  cluck: { price: 1200, name: 'Cluck Cannon', line: 'Squeaks when you yoink', rope: 'rope' }, trombone: { price: 2000, name: 'Slide Trombone', line: 'Plays when you yoink', rope: 'rope' },
+  sweet: { price: 3000, name: 'Sweet Tooth', line: 'Pops and crunches', rope: 'licorice' }, flush: { price: 4500, name: 'Royal Flush', line: 'Flushes when you yoink', rope: 'chain' },
 };
-export const ROPES: Record<RopeId, { price: number; name: string }> = { own: { price: 0, name: "The gun's own" }, sausages: { price: 400, name: 'String of sausages' }, scarf: { price: 1000, name: 'Knitted scarf' }, lights: { price: 2000, name: 'Fairy lights' } };
+export const ROPES: Record<RopeId, { price: number; name: string }> = { own: { price: 0, name: "The gun's own" }, sausages: { price: 300, name: 'String of sausages' }, scarf: { price: 800, name: 'Knitted scarf' }, lights: { price: 1500, name: 'Fairy lights' } };
 export const MAX_LEVEL = UPGRADE_PRICE.length;
 
 const cost = (it: Item): number => (it.tab === 'head' ? HEADS[it.id].price : it.tab === 'gun' ? GUNS[it.id].price : it.tab === 'rope' ? ROPES[it.id].price : 0);

@@ -62,6 +62,8 @@ function eyeGlowMaterial(): THREE.SpriteMaterial {
   return new THREE.SpriteMaterial({ map: eyeGlowMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 }
 let glowMat: THREE.SpriteMaterial | null = null;
+/** Haunted Swamp's fog swallows the glowing eyes too: 0 = clear, 1 = thick fog. */
+export function fadeGlows(k: number): void { if (glowMat) glowMat.opacity = 1 - k * 0.92; }
 /** One animal: a single skinned mesh, posed by moving its bones. Faces +z, feet at y = 0. */
 export class Rig {
   readonly root = new THREE.Group();
