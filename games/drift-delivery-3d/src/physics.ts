@@ -576,7 +576,7 @@ export class DriftPhysics {
       if (prevS > track.totalLength * 0.85 && this.trackS < track.totalLength * 0.15) {
         if (order.isEndless) {
           this.lapsCompleted += 1;
-          this.runCoins += 150;
+          this.runCoins += 60;
           this.liveScore += 400;
           this.hp = Math.min(this.maxHp, this.hp + 20);
           track.resetCollectibles();
@@ -702,7 +702,7 @@ export class DriftPhysics {
         this.nitro = Math.min(100, this.nitro + 48);
         this.boostTimer = Math.max(this.boostTimer, 1.05);
         this.boostStrength = Math.max(this.boostStrength, boostAdd * 1.1);
-        this.runCoins += 25;
+        this.runCoins += 5;
         events.onNitroPickup?.(np);
       }
     }
@@ -714,10 +714,11 @@ export class DriftPhysics {
       this.overtakeMeter = Math.min(1, this.overtakeMeter + 0.55);
       this.nitro = Math.min(100, this.nitro + 18);
       const bonus = 45 * Math.max(1, Math.min(4, this.styleMultiplier));
-      this.runCoins += Math.round(bonus * 0.5);
+      const nearMissCash = 5 + Math.min(8, this.styleMultiplier * 2);
+      this.runCoins += nearMissCash;
       this.liveScore += bonus;
       if (this.isDrifting) this.driftCharge += 0.35;
-      events.onTrafficNearMiss?.(trafficRes.nearMiss.x, 1.8, trafficRes.nearMiss.z, Math.round(bonus * 0.5));
+      events.onTrafficNearMiss?.(trafficRes.nearMiss.x, 1.8, trafficRes.nearMiss.z, nearMissCash);
     }
     if (trafficRes.hit && this.trafficHitCooldown <= 0) {
       this.trafficHitCooldown = 0.65;
@@ -757,10 +758,10 @@ export class DriftPhysics {
         track.collectCoin(c);
         this.coinStreak += 1;
         this.coinStreakTimer = 2.2;
-        const val = 6 + Math.min(14, this.coinStreak);
+        const val = 1 + (this.coinStreak >= 6 ? 1 : 0);
         this.runCoins += val;
         this.runCoinsCollected += 1;
-        this.liveScore += val * this.styleMultiplier;
+        this.liveScore += (6 + Math.min(14, this.coinStreak)) * this.styleMultiplier;
         events.onCoin?.(c.x, c.y, c.z, this.coinStreak);
       }
     }
@@ -780,9 +781,9 @@ export class DriftPhysics {
         this.smashCombo += 1;
         this.smashComboTimer = 2.6;
         this.overtakeMeter = Math.min(1, this.overtakeMeter + 0.16);
-        const cash = (p.kind === 'fruit' ? 20 : p.kind === 'box' ? 15 : 12) + Math.min(30, this.smashCombo * 4);
+        const cash = (p.kind === 'fruit' ? 3 : p.kind === 'box' ? 2 : 1) + Math.min(3, Math.floor(this.smashCombo / 2));
         this.runCoins += cash;
-        this.liveScore += cash * this.styleMultiplier;
+        this.liveScore += (15 + Math.min(25, this.smashCombo * 4)) * this.styleMultiplier;
         if (!hasSmashArmor) {
           this.speed = Math.max(14, this.speed * 0.94);
           extraCargoJolt += (Math.random() - 0.5) * 5.5;
@@ -899,7 +900,7 @@ export class DriftPhysics {
     } else {
       if (this.wasInDanger && this.stability > 0.48) {
         this.wasInDanger = false;
-        this.runCoins += 35;
+        this.runCoins += 15;
         this.stuntMeter = Math.min(1, this.stuntMeter + 0.35);
         events.onClutchSave?.();
       }

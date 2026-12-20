@@ -1179,13 +1179,13 @@ export class GameUI {
     const showReel = sum.won && sum.spinnerBonus > 0;
 
     const tierScale =
-      sum.medal === 'platinum' ? 3.0 : sum.medal === 'gold' ? 2.0 : sum.medal === 'silver' ? 1.4 : 1.0;
-    const basePool = [60, 100, 150, 220, 350, 120, 80, 180];
+      sum.medal === 'platinum' ? 2.0 : sum.medal === 'gold' ? 1.5 : sum.medal === 'silver' ? 1.25 : 1.0;
+    const basePool = [20, 25, 40, 65, 100, 35, 30, 55];
     const targetIdx = 17;
     const tiles: { val: number; kind: string }[] = [];
     for (let i = 0; i < 24; i++) {
       const val = i === targetIdx ? sum.spinnerBonus : Math.round(basePool[i % basePool.length] * tierScale);
-      const kind = val >= Math.round(300 * tierScale) ? 'jackpot' : val >= Math.round(160 * tierScale) ? 'rare' : '';
+      const kind = val >= Math.round(85 * tierScale) ? 'jackpot' : val >= Math.round(50 * tierScale) ? 'rare' : '';
       tiles.push({ val, kind });
     }
 

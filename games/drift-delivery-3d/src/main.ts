@@ -792,21 +792,22 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
 
   // Strict punishment for losing luggage: intact cargo directly scales base cash!
   const baseCash = isEndless
-    ? Math.round(score * 0.08)
+    ? Math.round(score * 0.035)
     : won
       ? Math.round(activeOrder.baseCash * cargo.rewardMult * (0.35 + 0.65 * cargoIntactRatio))
-      : Math.round(activeOrder.baseCash * 0.18);
+      : Math.round(activeOrder.baseCash * 0.15);
 
-  const speedBonus = !isEndless && won ? Math.round(Math.max(0, activeOrder.timeLimit - physics.runTime) * 3.5) : 0;
+  const roadCoinsEarned = won ? physics.runCoins : Math.round(physics.runCoins * 0.45);
+  const speedBonus = !isEndless && won ? Math.round(Math.max(0, activeOrder.timeLimit - physics.runTime) * 0.9) : 0;
   const tipBonus = won
-    ? Math.round((speedBonus + physics.runDriftMeters * 0.25 + physics.runNearMisses * 28) * veh.tipBonus * strapTipMult * contractMult)
+    ? Math.round((speedBonus + physics.runDriftMeters * 0.05 + physics.runNearMisses * 5) * veh.tipBonus * strapTipMult * contractMult)
     : 0;
 
   // VIP Customer Tip Spinner bonus (scaled by Medal Rank — higher medal = bigger jackpot!)
   let spinnerBonus = 0;
   if (won) {
-    const tierScale = medal === 'platinum' ? 3.0 : medal === 'gold' ? 2.0 : medal === 'silver' ? 1.4 : 1.0;
-    const rolls = [100, 150, 220, 350];
+    const tierScale = medal === 'platinum' ? 2.0 : medal === 'gold' ? 1.5 : medal === 'silver' ? 1.25 : 1.0;
+    const rolls = [25, 40, 65, 100];
     const picked = rolls[Math.floor(Math.random() * rolls.length)];
     spinnerBonus = Math.round(picked * tierScale);
   }
@@ -839,7 +840,7 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
     }
   }
 
-  const preSpinnerCash = Math.max(25, baseCash + physics.runCoins + tipBonus + medalBonus);
+  const preSpinnerCash = Math.max(25, baseCash + roadCoinsEarned + tipBonus + medalBonus);
   const totalCash = preSpinnerCash + spinnerBonus;
 
   // Credit pre-spinner cash immediately; spinnerBonus credits as the reel lands!
@@ -880,7 +881,7 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
     cargoRemaining: physics.cargoRemaining,
     cargoTotal: physics.cargoTotal,
     baseCash,
-    roadCoins: physics.runCoins,
+    roadCoins: roadCoinsEarned,
     tipBonus,
     spinnerBonus,
     totalCash,
@@ -1334,7 +1335,7 @@ const physEvents = {
   onClutchSave: () => {
     audio.playClutchSave();
     const p = projectToScreen(physics.x, physics.y + 3.8, physics.z);
-    ui.spawnPopup('CLUTCH SAVE +$35', p.x, p.y, '#62f5a8');
+    ui.spawnPopup('CLUTCH SAVE +$15', p.x, p.y, '#62f5a8');
   },
   onBoxDropped: (x: number, y: number, z: number, remaining: number, _total: number) => {
     audio.playBoxDrop(getCargoDef().kind);
@@ -1369,7 +1370,7 @@ const physEvents = {
     audio.playFinish();
     vfx.emitConfetti(physics.x, physics.y, physics.z);
     const p = projectToScreen(physics.x, physics.y + 3.6, physics.z);
-    ui.spawnPopup(`LAP ${lap + 1} +$150`, p.x, p.y, '#62f5a8');
+    ui.spawnPopup(`LAP ${lap + 1} +$60`, p.x, p.y, '#62f5a8');
   },
   onFinish: () => {
     audio.playFinish();
