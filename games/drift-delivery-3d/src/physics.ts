@@ -85,7 +85,7 @@ const CORNER_ASSIST_MIN_SPEED = 0.62;
  * Share of the steady cornering force that reaches the cargo stack. At 1 a clean full drift could
  * tip the top box off with no crash at all, which players read as boxes falling for no reason.
  */
-const CARGO_STEADY_G = 0.6;
+const CARGO_STEADY_G = 0.44;
 /** Seconds the top box must hang past its limit before it falls (time to see it and recover). */
 const CARGO_DROP_GRACE = 0.45;
 
@@ -177,6 +177,7 @@ export class DriftPhysics {
   private wallScrapeCooldown = 0;
   private trafficHitCooldown = 0;
   private boxDropCooldown = 0;
+  private impactWobbleTimer = 0;
   private lowHpWarned = false;
   private lapHalfwayPassed = false;
 
@@ -251,6 +252,7 @@ export class DriftPhysics {
     this.wallScrapeCooldown = 0;
     this.trafficHitCooldown = 0;
     this.boxDropCooldown = 0;
+    this.impactWobbleTimer = 0;
     this.lowHpWarned = false;
     this.lapHalfwayPassed = false;
   }
@@ -411,6 +413,7 @@ export class DriftPhysics {
     if (this.wallScrapeCooldown > 0) this.wallScrapeCooldown -= dt;
     if (this.trafficHitCooldown > 0) this.trafficHitCooldown -= dt;
     if (this.boxDropCooldown > 0) this.boxDropCooldown -= dt;
+    if (this.impactWobbleTimer > 0) this.impactWobbleTimer -= dt;
     this.squash = Math.max(0, this.squash - dt * 4.5);
 
     // Manual SHIFT Nitro Tank
@@ -537,7 +540,7 @@ export class DriftPhysics {
     let cornerSpeedCap = Infinity;
     this.cornerAssist = 0;
     if (this.cornerAssistEnabled && !this.airborn && this.speed > 8) {
-      const look = 12 + this.speed * 0.45;
+      const look = Math.min(28, 12 + this.speed * 0.32);
       const ahead = track.sampleAtS(this.trackS + look);
       const aimLat = this.lateral * 0.7;
       const dx = ahead.pos.x + ahead.right.x * aimLat - this.x;
@@ -551,7 +554,8 @@ export class DriftPhysics {
         ? this.driftDir === dir && this.steerSmooth * this.driftDir > -0.25
         : this.steerSmooth * dir > 0.3;
       if (intoCorner && Math.abs(need) > natural * 0.85 && Math.abs(need) > turnRate * dir) {
-        turnRate = dir * Math.min(Math.abs(need), CORNER_ASSIST_MAX_RATE);
+        const maxAssistRate = CORNER_ASSIST_MAX_RATE * Math.max(1, this.speed / 28);
+        turnRate = dir * Math.min(Math.abs(need), maxAssistRate);
         this.cornerAssist = Math.min(1, Math.abs(need) / natural - 0.85);
         // Speed at which the car's own steering would almost manage this bend.
         cornerSpeedCap = Math.max(baseTopSpeed * CORNER_ASSIST_MIN_SPEED, (this.speed * natural * 1.25) / Math.abs(need));
@@ -572,7 +576,10 @@ export class DriftPhysics {
     const accel = this.isUsingNitro || this.boostTimer > 0 ? 48 : input.brake ? 42 : 24 + upgrades.engine * 1.6;
 
     if (this.speed < targetSpd) this.speed = Math.min(targetSpd, this.speed + accel * dt);
-    else this.speed = Math.max(targetSpd, this.speed - (input.brake ? 42 : 12) * dt);
+    else {
+      const decel = input.brake ? 42 : Math.max(12, (this.speed - targetSpd) * 2.2);
+      this.speed = Math.max(targetSpd, this.speed - decel * dt);
+    }
 
     // Move smoothly along travelYaw (100% predictable â€” NEVER snaps sideways into walls!)
     this.vx = Math.sin(this.travelYaw) * this.speed;
@@ -649,12 +656,13 @@ export class DriftPhysics {
         if (this.wallScrapeCooldown <= 0 && impactSpd > 5.0) {
           this.wallScrapeCooldown = 0.42;
           const intensity = Math.min(1, impactSpd / 18);
-          extraCargoJolt += -sign * Math.min(15, impactSpd * 0.9);
+          extraCargoJolt += -sign * Math.min(14, impactSpd * 0.85);
+          this.impactWobbleTimer = 1.4;
           events.onWallScrape?.(this.x, this.y + 0.7, this.z, intensity);
-          // Only apply real damage & box loss on genuine hard angled slams!
+          // Genuine angled guardrail slams consistently knock off 1 box on every circuit.
           if (impactSpd > 8.5) {
             const dmg = Math.min(12, 4 + (impactSpd - 8) * 0.75) * armorDamageScale;
-            this.applyDamage(dmg, impactSpd > 14 && !order.isSmashRush, events);
+            this.applyDamage(dmg, impactSpd > 10.5, events);
             if (this.truckExploded || this.cargoSpilled) return;
           }
         }
@@ -755,8 +763,9 @@ export class DriftPhysics {
       const trueRightX = -Math.cos(this.heading);
       const trueRightZ = Math.sin(this.heading);
       extraCargoJolt += (nx * trueRightX + nz * trueRightZ) * 7.5 + (Math.random() - 0.5) * 3;
+      this.impactWobbleTimer = 1.4;
       events.onTrafficHit?.(trafficRes.hit.x, 1.2, trafficRes.hit.z);
-      this.applyDamage(15 * armorDamageScale, !order.isSmashRush, events);
+      this.applyDamage(15 * armorDamageScale, true, events);
       if (this.truckExploded || this.cargoSpilled) return;
     }
     if (trafficRes.startledPed) {
@@ -826,10 +835,12 @@ export class DriftPhysics {
     const rawTurnJerk = dt > 1e-4 ? (turnRate - this.prevTurnRate) / dt : 0;
     const turnJerk = THREE.MathUtils.clamp(rawTurnJerk, -6, 6);
     this.prevTurnRate = turnRate;
-    const smoothLatG = -(turnRate * this.speed * 0.34);
-    // Steady cornering only sways the stack (CARGO_STEADY_G); boxes are knocked off by the sudden
-    // parts: crashes, scrapes, traffic hits and whipping the wheel from side to side.
-    const centrifugalG = smoothLatG * CARGO_STEADY_G - turnJerk * 0.32 + extraCargoJolt;
+    // Normalize speed for steady cornering sway so boosts, nitro, and faster supercars
+    // make the stack visibly lean without unfairly dropping boxes on clean turns with zero crashes.
+    const effectiveCornerSpd = Math.min(this.speed, 28);
+    const effectiveTurn = THREE.MathUtils.clamp(turnRate, -1.65, 1.65);
+    const smoothLatG = -(effectiveTurn * effectiveCornerSpd * 0.34);
+    const centrifugalG = smoothLatG * CARGO_STEADY_G - turnJerk * 0.22 + extraCargoJolt;
 
     // Silky, vibration-free body roll driven ONLY by smooth lateral cornering G (never noisy jerk/jolts!)
     this.bodyRoll = THREE.MathUtils.lerp(
@@ -854,7 +865,7 @@ export class DriftPhysics {
     fwdG: number,
     cargo: CargoDef,
     strapStability: number,
-    order: OrderDef,
+    _order: OrderDef,
     events: PhysicsEvents,
     safeMode: boolean,
   ): void {
@@ -906,7 +917,8 @@ export class DriftPhysics {
 
     const topLink = this.cargoLinks[topIdx];
     const dropLimit = 1.5 + (topIdx === 0 ? 0.45 : 0);
-    if (Math.abs(topLink.ox) >= dropLimit && !order.isSmashRush && this.boxDropCooldown <= 0) {
+    // Only drop from sway overflow if an actual impact/scrape destabilized the stack (never on clean turns).
+    if (Math.abs(topLink.ox) >= dropLimit && this.impactWobbleTimer > 0 && this.boxDropCooldown <= 0) {
       this.topDangerTimer += dt;
       this.wasInDanger = true;
       if (this.topDangerTimer >= CARGO_DROP_GRACE) {
