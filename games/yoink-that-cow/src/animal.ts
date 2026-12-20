@@ -3,6 +3,7 @@ import { EYE, PEN } from './field.ts';
 import { FIELD, HELM, JUMP, SQUASH } from './tuning.ts';
 import { groundY } from './ground.ts';
 import { clearIgloos } from './igloo.ts';
+import { clearFountain } from './park.ts';
 import { Rig, type Kind, type RigSource } from './rig.ts';
 import { G, ICE, RULE, drift, type Rule } from './rules/places.ts';
 
@@ -103,6 +104,7 @@ export class Animal {
   placeInField(fromSide = false): void {
     const z = -rnd(...this.spec.zone), half = Math.min(34, -z * 0.42), x = rnd(-half, half); this.place(x, z, rnd(0, TAU)); this.wait = rnd(0, 3); if (this.mud) this.mud.visible = false;
     if (Animal.rule.slip && clearIgloos(this.pos)) this.goal.copy(this.pos);
+    if (Animal.rule.dodge && clearFountain(this.pos)) this.goal.copy(this.pos);
     if (fromSide) { this.pos.x = (Math.random() < 0.5 ? -1 : 1) * (half + rnd(22, 34)); this.wait = 0; }
   }
   remove(): void { Animal.made.splice(Animal.made.indexOf(this), 1); this.scene.remove(this.rig.root); if (this.mud) this.scene.remove(this.mud); }
@@ -183,7 +185,7 @@ export class Animal {
           V.applyAxisAngle(UP, this.juke); if (this.kind === 'goat' && this.hop === 0) this.hopV = rnd(4, 6);
         }
         wantSp = sp;
-        if (slip) { tx = V.x * sp; tz = V.z * sp; } else this.pos.addScaledVector(V, Math.min(d, sp * dt));
+        if (slip) { tx = V.x * sp; tz = V.z * sp; } else { this.pos.addScaledVector(V, Math.min(d, sp * dt)); if (Animal.rule.dodge && clearFountain(this.pos)) { this.goal.copy(this.pos); this.wait = 0; } }
         this.turnTo(Math.atan2(V.x, V.z), dt * (fast ? 9 : 5)); this.eating = false; this.wait = wild ? rnd(0.4, 2.4) / Animal.zest + 1.5 : rnd(1.5, 4);
         walk = fast ? 1 : 0.5; step = Math.min(30, (sp / this.rig.mid) * 6); bend = 0.12 + Math.sin(time * 3.2) * 0.05; if (fast) { eyes = 1.4; lids = 0.1; flap = 0.8; }
       } else {

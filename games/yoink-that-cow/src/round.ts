@@ -33,7 +33,7 @@ const { clamp, degToRad: rad, radToDeg: deg } = THREE.MathUtils, A = new THREE.V
 export class Game {
   readonly save = loadGame(); private fx: Effects = effects(this.save); /** Called when a new round is set up: the workshop closes. */ onRestart: () => void = () => {};
   rules = new Round(Math.random); readonly field: Animal[] = []; readonly guests: Guest[] = []; mode: Mode = 'aim'; shots = 0; pickups = new Pickups(Math.random); private gold: { a: Animal; id: number } | null = null; private glitter = 0;
-  private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private snow = 0; private poop = 0; private boo = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
+  private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private snow = 0; private poop = 0; private boo = 0; /** When this round was set up, for the swamp's fog banks. */ private born = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
   private dir = new THREE.Vector3(); private from = new THREE.Vector3(); private flown = 0; private missed = false; private p: Parts; private torch: NightTorch;
   constructor(p: Parts) {
     this.p = p; p.picks.blocked = p.land.blocked; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat) return; e.preventDefault(); if (this.p.hud.counting) this.p.hud.skip(); else this.again(); }); this.restart(); // Space: finish the sums first, then play again
@@ -45,7 +45,7 @@ export class Game {
   restart(): void {
     Animal.rule = RULE[this.place]; Animal.helmets(this.place === 'moon'); Animal.glows(this.place === 'night' || this.place === 'swamp'); this.torch.setOn(this.place === 'night'); setPlace(this.place); this.p.land.setFogWave(0);
     const { gun, hud } = this.p; for (const a of [...this.field, ...this.guests.map((g) => g.a)]) this.rest(a); this.field.length = this.guests.length = this.coming.length = 0; this.hooked = null; gun.out = gun.taut = false; this.set('aim');
-    this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start, RULE[this.place].want); this.shots = this.stink = this.slime = this.snow = this.poop = this.boo = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
+    this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start, RULE[this.place].want); this.shots = this.stink = this.slime = this.snow = this.poop = this.boo = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.born = this.time; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
   }
   private set(m: Mode): void { this.mode = m; this.t = 0; }
 
@@ -215,7 +215,9 @@ export class Game {
       }
     }
     if (this.quakeLeft > 0) { this.quakeLeft = Math.max(0, this.quakeLeft - dt); this.shake = Math.max(this.shake, 0.32); }
-    if (rule.fogWave) land.setFogWave(Math.max(0, Math.sin(this.time * 0.42 - 0.8)) ** 2);
+    if (rule.fogWave) { // a fog bank every 24 s from 6 s in: rolls in over 3 s, stays thick for 10, lifts over 3, then 8 s clear
+      const age = this.time - this.born, k = age < 6 ? 0 : (age - 6) % 24; land.setFogWave(THREE.MathUtils.smoothstep(k, 0, 3) * (1 - THREE.MathUtils.smoothstep(k, 13, 16)));
+    }
 
     const before = rules.state; rules.tick(dt); const s = Math.ceil(rules.clock), hot = rules.state === 'run' && rules.clock < 10;
     if (hot) { if (s !== this.second) { this.second = s; if (s > 0) play('tick', (s % 2 ? 1 : 0.8) + (10 - s) * 0.04); } this.beat -= dt; if (this.beat <= 0) { play('heart', 1, 0.6 + (10 - rules.clock) * 0.05); this.beat = 0.42 + rules.clock * 0.05; } }

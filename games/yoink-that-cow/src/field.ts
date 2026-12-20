@@ -5,13 +5,15 @@ import { growGrass } from './grass.ts';
 import { buildGround, groundY, lakeIce, penFloor } from './ground.ts';
 import { IGLOOS, iglooGeometry, insideIgloo } from './igloo.ts';
 import { acaciaGeometry, insideAcacia } from './acacia.ts';
+import { bedGeometry, benchGeometry, fountainGeometry, fountainWater, insideFountain, lampGeometry, parkSpots, plazaGeometry, FOUNTAIN } from './park.ts';
 import { LOOK, type Look } from './look.ts';
 import { FIELD } from './tuning.ts';
 
 export const EYE = new THREE.Vector3(...FIELD.eye), PEN = FIELD.pen;
 const ART = './art/';
 /** Cover stops plungers and keeps pickups clear of obstacles. */
-function blocked(p: THREE.Vector3, ice: boolean, savanna = false): boolean {
+function blocked(p: THREE.Vector3, ice: boolean, savanna = false, city = false): boolean {
+  if (city && insideFountain(p)) return true;
   return (ice ? IGLOOS : FIELD.cover).some(([x, z, s], i) => {
     const y = (p.y - groundY(x, z)) / s, dx = (p.x - x) / s, dz = (p.z - z) / s;
     if (ice) return insideIgloo(dx, y, dz, i);
@@ -67,7 +69,7 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   }
   scene.add(barnLights);
   const trees = place(treeG, FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 })));
-  let igloos: THREE.InstancedMesh | null = null, acacias: THREE.InstancedMesh | null = null;
+  let igloos: THREE.InstancedMesh | null = null, acacias: THREE.InstancedMesh | null = null, park: { group: THREE.Group; update(t: number): void } | null = null;
   const hay = place(hayG, FIELD.hay.map(([x, z], i) => ({ x, y: groundY(x, z) - 0.06, z, yaw: i * 1.3 + 0.4, s: 0.95 })));
   // a ring of smaller trees along the rim ties the 3D field to the painting behind it
   const far = place(farG, [-66, -58, -44, -37, -27, -15, -4, 3, 13, 30, 37, 45, 55, 63].map((d, i) => { const a = THREE.MathUtils.degToRad(d), r = 128 + ((i * 37) % 17), x = Math.sin(a) * r, z = -Math.cos(a) * r; return { x, y: groundY(x, z) - 0.1, z, yaw: i, s: 0.95 + ((i * 7) % 5) * 0.12 }; }), false);
@@ -140,9 +142,9 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
     hemiDay.setHex(l.hemi.sky); hemi.groundColor.setHex(l.hemi.ground); hemi.intensity = l.hemi.power; sun.color.setHex(l.sun.color); sun.intensity = l.sun.power; tint.setRGB(...l.tint);
     groundM.color.setRGB(...l.ground); grass.mat.color.setRGB(...l.grass); mat.color.setRGB(...l.props);
     yard.material.map = l.ice ? (snowFloor ??= penFloor(pen.hw / pen.hd, true)) : dirt;
-    if (l.ice) yard.material.color.setRGB(0.94, 0.9, 0.82); else if (l.city) yard.material.color.setRGB(0.84, 0.82, 0.78); else yard.material.color.setRGB(...l.props);
+    if (l.ice) yard.material.color.setRGB(0.94, 0.9, 0.82); else yard.material.color.setRGB(...l.props);
     clouds.visible = l.clouds; flies.visible = l.fireflies; barnLights.visible = !!l.barnLights; embers.visible = !!l.embers;
-    const moon = !!l.moon, ice = !!l.ice, city = !!l.city, swamp = !!l.swamp, bare = moon || ice || city || swamp;
+    const moon = !!l.moon, ice = !!l.ice, city = !!l.city, swamp = !!l.swamp, bare = moon || ice || swamp;
     earth.value = moon ? 1 : 0; domes.visible = rims.visible = craters.visible = moon;
     // The lake follows every triangle of the rolling field, so no flat decals can sink into it.
     groundM.map = ice ? (iceMap ??= lakeIce()) : fieldMap;
@@ -157,6 +159,14 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
       acacias = place(acaciaGeometry(), [...FIELD.cover.map(([x, z, s], i) => ({ x, y: groundY(x, z) - 0.1, z, s, yaw: i * 1.7 })), ...ring]);
     }
     if (acacias) acacias.visible = sav;
+    if (city && !park) { // Runaway City's park: plaza and paths, the fountain, benches, lamps and flower beds
+      const group = new THREE.Group(), keep = (m: THREE.InstancedMesh | null) => { if (m) { scene.remove(m); group.add(m); } }, spots = parkSpots(), fy = groundY(FOUNTAIN.x, FOUNTAIN.z);
+      keep(place(plazaGeometry(), [{ x: 0, y: 0, z: 0 }])); keep(place(fountainGeometry(), [{ x: FOUNTAIN.x, y: fy, z: FOUNTAIN.z }]));
+      keep(place(benchGeometry(), spots.benches.map((b) => ({ ...b, y: groundY(b.x, b.z) + 0.28 })))); keep(place(lampGeometry(), spots.lamps.map((l) => ({ ...l, y: groundY(l.x, l.z) + 0.25 }))));
+      keep(place(bedGeometry(), spots.beds.map((b, i) => ({ ...b, y: groundY(b.x, b.z), yaw: i }))));
+      const water = fountainWater(); group.add(water.group); scene.add(group); park = { group, update: water.update };
+    }
+    if (park) park.group.visible = city;
     if (trees) trees.visible = !ice && !sav;
     grass.flowers.visible = !sav;
     snow.visible = ice; if (far) far.visible = !moon && !city && !ice && !sav;
@@ -166,6 +176,6 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   };
   dress(look);
   const low = () => { void swap(`${ART}${now.backdrop}-low.webp`); };
-  return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; }, setPanic, setFogWave,
+  return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna, !!now.city), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; park?.update(t); }, setPanic, setFogWave,
     async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(`${ART}${l.backdrop}.webp`))) return false; dress(l); return true; } };
 }

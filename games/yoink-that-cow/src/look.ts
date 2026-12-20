@@ -12,7 +12,7 @@ export interface Look {
   /** The moon: no grass, plain grey ground, Earth in the sky instead of the moon, glass domes over the barn and trees, no far trees. */ moon?: boolean;
   /** Frozen Bay: no grass, glacier blue-teal ice ground (never white so white animals pop), glossy ice-floe patches and drifting snow. */ ice?: boolean;
   /** Dino Valley: rising orange volcanic embers. */ embers?: boolean;
-  /** Runaway City: bare concrete rooftop (no grass, barn, hay or far trees). */ city?: boolean;
+  /** Runaway City: a city park (plaza with a fountain, paths, benches, lamps, flower beds; no barn, hay or far trees). */ city?: boolean;
   /** Haunted Swamp: murky puddles & rolling mist. */ swamp?: boolean;
   /** Savanna: flat-topped acacias instead of the farm's trees, no barn, hay or flowers. */ savanna?: boolean;
 }
@@ -43,7 +43,7 @@ export const LOOK: Partial<Record<PlaceId, Look>> = {
   },
   city: {
     backdrop: 'bg-city', tint: [1.02, 1.02, 1.02], sky: { low: [0.82, 0.93, 0.99], high: [0.22, 0.54, 0.94], night: false }, fog: { color: 0xd4e6f4, near: 105, far: 350 },
-    hemi: { sky: 0xedf6ff, ground: 0x9c9890, power: 1.75 }, sun: { color: 0xfff0d4, power: 3.15 }, ground: [0.68, 0.67, 0.65], grass: [1, 1, 1], props: [1.02, 0.98, 0.94], clouds: true, fireflies: false, city: true,
+    hemi: { sky: 0xedf6ff, ground: 0x8fa650, power: 1.75 }, sun: { color: 0xfff0d4, power: 3.15 }, ground: [1.3, 1.38, 1.3], grass: [1, 1.02, 1], props: [1.02, 0.98, 0.94], clouds: true, fireflies: false, city: true,
   },
   swamp: {
     backdrop: 'bg-swamp', tint: [0.92, 0.9, 1.06], sky: { low: [0.34, 0.25, 0.48], high: [0.07, 0.05, 0.16], night: true }, fog: { color: 0x44385c, near: 74, far: 225 },
