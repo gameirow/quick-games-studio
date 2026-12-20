@@ -170,6 +170,8 @@ export class DriftAudio {
   private musicStarted = false;
   private pedReactCooldown = 0;
   private smashFunCooldown = 0;
+  private lastCoinAt = -1;
+  private activeCoinGain: GainNode | null = null;
 
   // Recorded engine: three pitch-matched loops crossfaded by RPM and throttle
   private engLayers: { src: AudioBufferSourceNode; gain: GainNode; f0: number }[] = [];
@@ -757,11 +759,50 @@ export class DriftAudio {
     if (impact > 11.5) this.playBuffer('wall_hit_3', 0.22 + heavy * 0.12, 0.8, 0.05, 1600);
   }
 
-  /** Coins climb the current song's scale as the streak grows. */
+  /** Soft, warm coin tick: gentle lowpass, capped pitch climb, rate-limited & monophonic so coin rows never stack or shriek. */
   public playCoin(streak: number): void {
+    const buf = this.buffers.get('coin');
+    const graph = audioJuice.getGraph();
+    if (!buf || !graph) return;
+    const { ctx, sfx } = graph;
+    const now = ctx.currentTime;
+    if (now - this.lastCoinAt < 0.11) return;
+    this.lastCoinAt = now;
+
+    // Gently choke any ringing tail from the previous coin so rapid rows stay clean instead of stacking loud.
+    if (this.activeCoinGain) {
+      try {
+        this.activeCoinGain.gain.cancelScheduledValues(now);
+        this.activeCoinGain.gain.setTargetAtTime(0.0001, now, 0.015);
+      } catch {
+        /* ignore */
+      }
+    }
+
     const song = this.musicCtrl.getCurrentSong();
-    const semi = song.scale[streak % song.scale.length];
-    this.playBuffer('coin', 0.36, Math.pow(2, semi / 12) * 0.9, 0.006);
+    const step = Math.min(4, Math.max(0, (streak - 1) % 5));
+    const semi = Math.min(5, song.scale[step % song.scale.length] ?? 0);
+    const rate = Math.pow(2, semi / 12) * 0.80;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * 0.008);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 2400;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.13, now + 0.008);
+    g.gain.setTargetAtTime(0.0001, now + 0.09, 0.045);
+
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(sfx);
+    this.activeCoinGain = g;
+    src.start(now);
+    src.stop(now + 0.24);
   }
 
   /** Props hit at speed: wooden crates, traffic cones, fruit stands. */
