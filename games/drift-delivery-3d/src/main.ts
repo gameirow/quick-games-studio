@@ -1329,6 +1329,10 @@ const physEvents = {
     const p = projectToScreen(x, y + 2.0, z);
     ui.spawnPopup('CRASH', p.x, p.y, '#ff5e6c');
   },
+  onLowHp: () => {
+    const p = projectToScreen(physics.x, physics.y + 3.2, physics.z);
+    ui.spawnPopup('ENGINE CRITICAL!', p.x, p.y, '#ff4d1a');
+  },
   onPedestrianStartle: (_x: number, _y: number, _z: number) => {
     audio.playPedestrianStartle();
   },

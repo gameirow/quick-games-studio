@@ -52,6 +52,7 @@ export interface PhysicsEvents {
   onWallScrape?: (x: number, y: number, z: number, intensity: number) => void;
   onTrafficNearMiss?: (x: number, y: number, z: number, bonus: number) => void;
   onTrafficHit?: (x: number, y: number, z: number) => void;
+  onLowHp?: () => void;
   onPedestrianStartle?: (x: number, y: number, z: number) => void;
   onClutchSave?: () => void;
   onBoxDropped?: (x: number, y: number, z: number, remaining: number, total: number) => void;
@@ -175,6 +176,8 @@ export class DriftPhysics {
 
   private wallScrapeCooldown = 0;
   private trafficHitCooldown = 0;
+  private boxDropCooldown = 0;
+  private lowHpWarned = false;
   private lapHalfwayPassed = false;
 
   public reset(track: TrackWorld, vehicle: VehicleDef, cargo: CargoDef, upgrades: UpgradeLevels): void {
@@ -247,6 +250,8 @@ export class DriftPhysics {
     this.coinStreakTimer = 0;
     this.wallScrapeCooldown = 0;
     this.trafficHitCooldown = 0;
+    this.boxDropCooldown = 0;
+    this.lowHpWarned = false;
     this.lapHalfwayPassed = false;
   }
 
@@ -285,6 +290,8 @@ export class DriftPhysics {
     }
     this.stability = 1;
     this.topDangerTimer = 0;
+    this.boxDropCooldown = 1.2;
+    this.lowHpWarned = false;
     this.isDrifting = false;
     this.driftDir = 0;
     this.driftCharge = 0;
@@ -295,6 +302,7 @@ export class DriftPhysics {
 
   private applyDamage(amount: number, knockBox: boolean, events: PhysicsEvents): void {
     if (this.truckExploded || this.cargoSpilled || this.finished) return;
+    const prevHp = this.hp;
     this.hp = Math.max(0, this.hp - amount);
     if (amount >= 14) {
       this.overtakeMeter *= 0.45;
@@ -309,7 +317,11 @@ export class DriftPhysics {
       events.onTruckExplode?.(this.x, this.y + 1.4, this.z);
       return;
     }
-    if (knockBox) this.dropTopBox(events);
+    if (!this.lowHpWarned && prevHp > this.maxHp * 0.25 && this.hp <= this.maxHp * 0.25) {
+      this.lowHpWarned = true;
+      events.onLowHp?.();
+    }
+    if (knockBox && this.boxDropCooldown <= 0) this.dropTopBox(events);
   }
 
   private dropTopBox(events: PhysicsEvents): void {
@@ -323,15 +335,18 @@ export class DriftPhysics {
     if (topIdx < 0) return;
     this.cargoLinks[topIdx].attached = false;
     this.cargoRemaining -= 1;
+    this.boxDropCooldown = 1.15;
+    this.topDangerTimer = 0;
 
     if (this.cargoRemaining <= 0) {
       this.cargoSpilled = true;
       events.onCargoSpill?.(this.x, this.y + 1.5, this.z);
     } else {
+      // Settle remaining boxes back inside the drop limit so one crash never domino-dumps the stack.
       for (const l of this.cargoLinks) {
         if (l.attached) {
-          l.vx *= 0.55;
-          l.ox *= 0.7;
+          l.vx *= 0.35;
+          l.ox = THREE.MathUtils.clamp(l.ox * 0.55, -0.85, 0.85);
         }
       }
       events.onBoxDropped?.(this.x, this.y + 1.8 + topIdx * 0.35, this.z, this.cargoRemaining, this.cargoTotal);
@@ -395,6 +410,7 @@ export class DriftPhysics {
     }
     if (this.wallScrapeCooldown > 0) this.wallScrapeCooldown -= dt;
     if (this.trafficHitCooldown > 0) this.trafficHitCooldown -= dt;
+    if (this.boxDropCooldown > 0) this.boxDropCooldown -= dt;
     this.squash = Math.max(0, this.squash - dt * 4.5);
 
     // Manual SHIFT Nitro Tank
@@ -637,7 +653,7 @@ export class DriftPhysics {
           events.onWallScrape?.(this.x, this.y + 0.7, this.z, intensity);
           // Only apply real damage & box loss on genuine hard angled slams!
           if (impactSpd > 8.5) {
-            const dmg = (5 + (impactSpd - 7) * 1.05) * armorDamageScale;
+            const dmg = Math.min(12, 4 + (impactSpd - 8) * 0.75) * armorDamageScale;
             this.applyDamage(dmg, impactSpd > 14 && !order.isSmashRush, events);
             if (this.truckExploded || this.cargoSpilled) return;
           }
@@ -738,9 +754,9 @@ export class DriftPhysics {
       // True right vector = (-cos(heading), sin(heading)) = (-fz, fx)!
       const trueRightX = -Math.cos(this.heading);
       const trueRightZ = Math.sin(this.heading);
-      extraCargoJolt += (nx * trueRightX + nz * trueRightZ) * 16 + (Math.random() - 0.5) * 6;
+      extraCargoJolt += (nx * trueRightX + nz * trueRightZ) * 7.5 + (Math.random() - 0.5) * 3;
       events.onTrafficHit?.(trafficRes.hit.x, 1.2, trafficRes.hit.z);
-      this.applyDamage(22 * armorDamageScale, !order.isSmashRush, events);
+      this.applyDamage(15 * armorDamageScale, !order.isSmashRush, events);
       if (this.truckExploded || this.cargoSpilled) return;
     }
     if (trafficRes.startledPed) {
@@ -890,7 +906,7 @@ export class DriftPhysics {
 
     const topLink = this.cargoLinks[topIdx];
     const dropLimit = 1.5 + (topIdx === 0 ? 0.45 : 0);
-    if (Math.abs(topLink.ox) >= dropLimit && !order.isSmashRush) {
+    if (Math.abs(topLink.ox) >= dropLimit && !order.isSmashRush && this.boxDropCooldown <= 0) {
       this.topDangerTimer += dt;
       this.wasInDanger = true;
       if (this.topDangerTimer >= CARGO_DROP_GRACE) {
