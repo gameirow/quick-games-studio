@@ -33,8 +33,8 @@ test('knocked-out animals are wanted again', () => {
   const r = round(); fill(r); for (const k of ['pig', 'pig'] as Kind[]) { r.yoinked(k); r.landed(k, true); } assert.equal(r.wants('pig'), false);
   assert.deepEqual(r.knockOut(1), ['pig']); assert.equal(r.wants('pig'), true); r.yoinked('pig'); r.landed('pig', true); assert.deepEqual(r.knockOut(99), ['pig', 'pig']); assert.deepEqual(r.knockOut(99), []);
 });
-test('prices: a streak pays up to half extra, an order 25 times its number', () => {
-  const r = round(); r.yoinked('cow'); assert.equal(r.landed('cow', true).pay, 20); r.yoinked('chicken'); const l = r.landed('chicken', true); assert.equal(l.pay, 11 + 25); assert.equal(r.animals, 31); assert.equal(r.orders, 25);
+test('prices: a streak pays up to half extra, every filled order $60', () => {
+  const r = round(); r.yoinked('cow'); assert.equal(r.landed('cow', true).pay, 20); r.yoinked('chicken'); const l = r.landed('chicken', true); assert.equal(l.pay, 11 + 60); assert.equal(r.animals, 31); assert.equal(r.orders, 60);
   r.streak = 50; r.yoinked('cow'); assert.equal(r.landed('cow', true).pay, 30); r.missed(); assert.equal(r.streak, 0);
 });
 test('a longer start (pocket watch) is kept, but never above 90', () => { assert.equal(new Round(() => 0.3, 70).clock, 70); assert.equal(new Round(() => 0.3, 95).clock, 90); assert.equal(new Round(() => 0.3).clock, 60); });

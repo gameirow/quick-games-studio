@@ -1,7 +1,7 @@
 /** Throwaway synth: every sound is rendered once into a buffer, then played back. */
 import type { PlaceId } from './rules/places.ts';
 import type { GunId } from './rules/shop.ts';
-const SR = 32000, TAU = Math.PI * 2;
+const SR = 22050, TAU = Math.PI * 2;
 const noise = () => Math.random() * 2 - 1;
 type Gen = (d: Float32Array) => void;
 
@@ -309,18 +309,29 @@ export const TAKES: Record<string, string[]> = {
 };
 for (const k of Object.keys(SCREAM)) TAKES[k + 'Panic'] = [k + 'Panic', k + 'PanicWail', k + 'PanicYelps'];
 
+const isBrowser = typeof window !== 'undefined';
 let ctx: AudioContext | null = null, out: AudioNode | null = null, master: GainNode | null = null, muted = false, sfxOn = true;
 /** The last sounds played, by name; only read by the test hook. */
 export const heard: string[] = [];
-const bufs: Record<string, AudioBuffer> = {}, todo = Object.keys(R);
+const CORE_SFX = ['thoomp', 'stick', 'pop', 'miss', 'tug', 'creak', 'twang', 'thud', 'ding', 'pluck', 'bass', 'kick', 'snare', 'hat'];
+const bufs: Record<string, AudioBuffer> = {}, todo = isBrowser ? [...CORE_SFX] : Object.keys(R);
+const gunSound = (k: string) => { for (const g of Object.values(GUN_R)) if (g?.[k]) return g[k]; return undefined; };
+/** Renders a single sound buffer once on demand (fast at 22 kHz, never stalls startup). */
+function bakeOne(k: string): AudioBuffer | null {
+  if (bufs[k]) return bufs[k];
+  const spec = R[k] ?? gunSound(k); if (!spec) return null;
+  const [sec, gen, peak] = spec, len = Math.max(1, Math.ceil(sec * SR));
+  const b = ctx ? ctx.createBuffer(1, len, SR) : new AudioBuffer({ length: len, sampleRate: SR }), d = b.getChannelData(0);
+  gen(d); let m = 1e-6; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= peak / m;
+  return (bufs[k] = b);
+}
 /** One sound per slice while the page idles, so the first click never stalls. */
 function bake() {
-  const k = todo.shift(); if (!k) { baking = false; for (const f of done.splice(0)) f(); return; } baking = true; const [sec, gen, peak] = R[k] ?? gunSound(k)!, b = new AudioBuffer({ length: Math.ceil(sec * SR), sampleRate: SR }), d = b.getChannelData(0); gen(d);
-  let m = 1e-6; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= peak / m; bufs[k] = b; setTimeout(bake, 12);
+  const k = todo.shift(); if (!k) { baking = false; for (const f of done.splice(0)) f(); return; } baking = true;
+  bakeOne(k); setTimeout(bake, isBrowser ? 55 : 1);
 }
 let baking = true; const done: (() => void)[] = [], made = new Set<GunId>(); let gun: GunId = 'red';
-setTimeout(bake, 100);
-const gunSound = (k: string) => { for (const g of Object.values(GUN_R)) if (g?.[k]) return g[k]; return undefined; };
+setTimeout(bake, isBrowser ? 180 : 10);
 /** Builds a gun's sounds, once, in the same idle slices; resolves when they can be played. */
 export function prepare(id: GunId): Promise<void> {
   const own = GUN_R[id]; if (own && !made.has(id)) { made.add(id); todo.unshift(...Object.keys(own)); if (!baking) { baking = true; setTimeout(bake, 0); } }
@@ -328,22 +339,43 @@ export function prepare(id: GunId): Promise<void> {
 }
 /** From now on the shot and the tug, stretch and launch takes are this gun's, once they are built. */
 export function setGun(id: GunId): void { gun = id; void prepare(id); }
-const own = (name: string): string[] | null => { const g = GUN_TAKES[gun]; const t = g?.takes[name as 'tug']; return t && t.every((k) => bufs[k]) ? t : null; };
-export function unlock() {
-  if (ctx) { void ctx.resume(); return; }
+const own = (name: string): string[] | null => GUN_TAKES[gun]?.takes[name as 'tug'] ?? null;
+function wakeSession(): void {
   try {
-    ctx = new AudioContext(); const c = ctx.createDynamicsCompressor(), g = ctx.createGain(); g.gain.value = muted ? 0 : 0.7; c.connect(g).connect(ctx.destination); out = c; master = g;
-  } catch { ctx = null; }
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') nav.audioSession.type = 'playback';
+  } catch { /* browser without AudioSession API */ }
+}
+export function unlock() {
+  if (!isBrowser) return;
+  wakeSession();
+  if (!ctx) {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC(); const c = ctx.createDynamicsCompressor(), g = ctx.createGain(); g.gain.value = muted ? 0 : 0.8; c.connect(g).connect(ctx.destination); out = c; master = g;
+    } catch { ctx = null; return; }
+  }
+  if (ctx.state !== 'running') {
+    void ctx.resume().catch(() => {});
+    // iOS Safari requires starting a silent buffer synchronously inside a touch/click gesture to unlock audio
+    try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, SR); s.connect(ctx.destination); s.start(0); } catch { /* ignore */ }
+  }
+}
+if (isBrowser) {
+  const poke = () => { if (!ctx || ctx.state !== 'running') unlock(); };
+  for (const ev of ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'] as const) window.addEventListener(ev, poke, { passive: true, capture: true });
 }
 /** Silence everything, for an ad or the portal's mute setting. */
-export function mute(on: boolean) { muted = on; if (master && ctx) master.gain.setTargetAtTime(on ? 0 : 0.7, ctx.currentTime, 0.02); }
+export function mute(on: boolean) { muted = on; if (master && ctx) master.gain.setTargetAtTime(on ? 0 : 0.8, ctx.currentTime, 0.02); }
 /** Player's own sound-effects toggle (separate from music and portal mute). */
 export function setSfx(on: boolean) { sfxOn = on; }
 export function play(name: string, rate = 1, vol = 1) {
-  if (!sfxOn) return;
-  if (name === 'thoomp') { const t = GUN_TAKES[gun]?.thoomp; if (t && bufs[t]) name = t; }
-  if (!ctx || !out || !bufs[name]) return;
-  if (heard.push(name) > 4000) heard.splice(0, 1000); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bufs[name]; s.playbackRate.value = rate * (0.94 + Math.random() * 0.12); g.gain.value = vol; s.connect(g).connect(out); s.start();
+  if (!sfxOn || !ctx || !out) return;
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  if (name === 'thoomp') { const t = GUN_TAKES[gun]?.thoomp; if (t) name = t; }
+  const buf = bufs[name] ?? bakeOne(name); if (!buf) return;
+  if (heard.push(name) > 4000) heard.splice(0, 1000); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate * (0.94 + Math.random() * 0.12); g.gain.value = vol; s.connect(g).connect(out); s.start();
 }
 
 const bags: Record<string, string[]> = {}, lastTake: Record<string, string> = {};
@@ -357,7 +389,10 @@ export function vary(name: string, rate = 1, vol = 1) {
 
 /** A note at an exact time and pitch, with no random wobble. */
 function note(name: string, at: number, semis = 0, vol = 1, isMusic = false) {
-  if ((!isMusic && !sfxOn) || !ctx || !out || !bufs[name]) return; if (heard.push(name) > 4000) heard.splice(0, 1000); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bufs[name]; s.playbackRate.value = 2 ** (semis / 12); g.gain.value = vol; s.connect(g).connect(out); s.start(Math.max(at, ctx.currentTime));
+  if ((!isMusic && !sfxOn) || !ctx || !out) return;
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  const buf = bufs[name] ?? bakeOne(name); if (!buf) return;
+  if (heard.push(name) > 4000) heard.splice(0, 1000); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = 2 ** (semis / 12); g.gain.value = vol; s.connect(g).connect(out); s.start(Math.max(at, ctx.currentTime));
 }
 /** Rising ladder for a streak of right catches; three quick notes when an order is done. */
 export const ladder = (step: number) => { if (ctx) note('ding', ctx.currentTime, [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, step)]); };

@@ -51,7 +51,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;user-select:no
 @keyframes star{from{transform:scale(0) rotate(-90deg)}}
 #sheet table{width:100%;border-collapse:collapse}#sheet td{text-align:left;padding:.12em 0}#sheet td+td{text-align:right;padding-left:1.1em}
 #sheet tr,#sheet h2,#sheet p{opacity:0}#sheet tr.in,#sheet h2.in{opacity:1;animation:slot .22s cubic-bezier(.2,1.6,.5,1)}#sheet tr.bad td+td{color:#c8371f}#sheet tr.prize{color:#b07800}
-#sheet h2{border-top:.12em dashed #c9a46a;padding-top:.2em}#card.done p{opacity:1;transition:opacity .25s}#card.record h1{animation:star .45s cubic-bezier(.2,1.8,.5,1)}
+#sheet p.gift{margin:.1em 0 .6em;font-size:1em;color:#b07800}#sheet p.gift.in{opacity:1;animation:slot .22s cubic-bezier(.2,1.6,.5,1)}#card.done p{opacity:1;transition:opacity .25s}#card.record h1{animation:star .45s cubic-bezier(.2,1.8,.5,1)}
 @keyframes slot{from{transform:translateX(-.6em);opacity:0}}
 #again{font:inherit;font-size:1.35em;color:#fff;background:linear-gradient(#6cc53c,#469a22);border:0;border-radius:.6em;padding:.45em 1.3em;box-shadow:0 .2em 0 #2f6d14;cursor:pointer;text-shadow:0 .07em 0 #2f6d14}#again:active{transform:translateY(.12em);box-shadow:0 .08em 0 #2f6d14}
 #hint{position:fixed;left:50%;bottom:5%;transform:translateX(-50%);color:#fff;font-weight:800;pointer-events:none}
@@ -70,3 +70,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;user-select:no
   color:#e4fffa; font-size:clamp(54px,15vmin,136px); font-weight:1000;
   text-shadow:0 .06em #58417a,0 0 .28em #49e7de; -webkit-text-stroke:.035em #3e255d;
 }
+
+/* Phones: buttons a finger can hit (44 px), stacked down the right edge in portrait so they clear the WANTED board; dedicated bottom-left Zoom toggle; hint above the gun. */
+#btnZoom{display:none;position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;font:inherit;font-size:24px;padding:0;place-items:center;pointer-events:auto;background:linear-gradient(#a86f3cd8,#8a5528d8);border:3px solid #5f3817;color:#fff;box-shadow:0 4px 0 #5f3817,0 6px 14px #0004;cursor:pointer;line-height:1}
+#btnZoom.show{display:grid}
+#btnZoom.on{background:linear-gradient(#ffd24a,#e59a10);border-color:#8a5528;box-shadow:0 4px 0 #8a5528,0 0 14px #ffd24a99}
+#btnZoom:active{transform:translateY(2px);box-shadow:0 2px 0 #5f3817}
+@media (pointer: coarse){#hudBtns button{width:44px;height:44px;font-size:20px}}
+@media (pointer: coarse) and (orientation: portrait){#hudBtns{flex-direction:column}}
+@media (orientation: portrait){#tip{bottom:calc(36% + env(safe-area-inset-bottom))}}

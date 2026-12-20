@@ -1,7 +1,8 @@
 import type { Kind } from './rules/orders.ts';
 
 /** Every number worth tuning. */
-export const VIEW = { fov: 52, zoom: 20, portraitFov: 62 };
+/** portraitFov: a tall phone screen. 56 makes the animals about a quarter bigger than 62 and keeps nearly as many in view (10 of 15); 52 loses a third of them. */
+export const VIEW = { fov: 52, zoom: 20, portraitFov: 56 };
 export const FIELD = {
   eye: [0, 8, 0] as const,
   pen: { x: -1.5, z: -16, hw: 7, hd: 4 },
@@ -46,5 +47,5 @@ export const SQUASH = 0.32;
 export const HELM: Record<Kind, readonly [number, number, number]> = { chicken: [0.38, 0.2, 0.05], pig: [0.58, 0.08, 0.26], cow: [0.72, 0.15, 0.3], giraffe: [0.78, 0.32, 0.15], skunk: [0.42, 0.12, 0.12], goat: [0.55, 0.15, 0.15], bull: [0.78, 0.18, 0.22], alien: [0.76, 0.18, 0.3], reindeer: [0.62, 0.22, 0.28], polar: [0.8, 0.18, 0.3], seal: [0.52, 0.18, 0.2], penguin: [0.45, 0.07, 0.15], yeti: [0.6, 0.15, 0.12], zebra: [0.62, 0.15, 0.28], ostrich: [0.42, 0.1, 0.12], elephant: [0.95, 0.15, 0.3], lion: [0.75, 0.12, 0.25], monkey: [0.5, 0.12, 0.12], babydino: [0.5, 0.12, 0.2], trike: [0.8, 0.15, 0.3], longneck: [0.6, 0.12, 0.2], trex: [0.9, 0.15, 0.35], pigeon: [0.4, 0.1, 0.1], keeper: [0.5, 0.12, 0.08], toad: [0.5, 0.1, 0.15], gator: [0.6, 0.1, 0.4], bat: [0.45, 0.1, 0.1], ghost: [0.7, 0.1, 0.1] };
 /** How often the joke sounds come: share of right landings that end in birds, a cuckoo or a wobble. */
 export const FUNNY = { dazed: 0.35 };
-/** Weak devices: judge 90 frames at a time; if one in ten takes longer than slowFrame seconds, give up a look, then wait settle seconds. */
-export const QUALITY = { frames: 90, slowFrame: 1 / 45, settle: 2.5, sharp: 1.75, grass: 0.45 };
+/** Weak devices: judge 45 frames at a time; if one in ten takes longer than slowFrame seconds, give up a look, then wait settle seconds. */
+export const QUALITY = { frames: 45, slowFrame: 1 / 42, settle: 1.5, sharp: 1.75, mobileSharp: 1.25, grass: 0.45 };

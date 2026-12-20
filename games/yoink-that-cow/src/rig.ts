@@ -11,16 +11,18 @@ const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 
   zebra: 0.55, ostrich: 0.5, elephant: 0.6, lion: 0.6, monkey: 0.5, babydino: 0.5, trike: 0.6, longneck: 0.6, trex: 0.7, pigeon: 0.45, keeper: 0.5, toad: 0.5, gator: 0.55, bat: 0.45, ghost: 0.6 };
 export interface RigSource { kind: Kind; scene: THREE.Object3D; material: THREE.MeshLambertMaterial }
 
+const gltfLoader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
+const isCoarse = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export async function loadModel(name: string): Promise<{ scene: THREE.Object3D; material: THREE.MeshLambertMaterial }> {
-  const [gltf, map] = await Promise.all([new GLTFLoader().loadAsync(`./art/${name}.glb`), new THREE.TextureLoader().loadAsync(`./art/${name}.webp`)]);
-  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; return { scene: gltf.scene, material: new THREE.MeshLambertMaterial({ map, vertexColors: true }) };
+  const [gltf, map] = await Promise.all([gltfLoader.loadAsync(`./art/${name}.glb`), texLoader.loadAsync(`./art/${name}.webp`)]);
+  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = isCoarse() ? 1 : 4; return { scene: gltf.scene, material: new THREE.MeshLambertMaterial({ map, vertexColors: true }) };
 }
 
 // The new cast carries its palette and contact shadows in the mesh.
 const painted = new Set<Kind>(['babydino','trike','longneck','trex','keeper','pigeon','ghost','toad','bat','gator','monkey','zebra','lion','ostrich','elephant']);
 export async function loadRig(kind: Kind): Promise<RigSource> {
   if (!painted.has(kind)) return { kind, ...(await loadModel(kind)) };
-  const { scene } = await new GLTFLoader().loadAsync(`./art/${kind}.glb`);
+  const { scene } = await gltfLoader.loadAsync(`./art/${kind}.glb`);
   return { kind, scene, material: new THREE.MeshLambertMaterial({ vertexColors: true }) };
 }
 

@@ -12,7 +12,7 @@ export class Quality {
   constructor(steps: (() => boolean)[]) { this.steps = steps; }
   /** dt: real seconds since the last frame, before any cap. */
   frame(dt: number): void {
-    if (dt > 0.25 || this.level >= this.steps.length) return; // a hidden tab, an ad or a debugger pause is not the device's fault
+    if (dt > 0.5 || this.level >= this.steps.length) return; // a hidden tab, an ad or a debugger pause is not the device's fault
     if ((this.wait -= dt) > 0) return; // loading, shaders compiling, or the last step settling in
     this.times.push(dt); if (this.times.length < QUALITY.frames) return;
     const slow = [...this.times].sort((a, b) => a - b)[Math.floor(this.times.length * 0.9)]; this.times.length = 0;

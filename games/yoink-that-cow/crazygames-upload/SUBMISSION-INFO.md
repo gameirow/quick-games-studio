@@ -1,22 +1,26 @@
 # Yoink That Cow! — CrazyGames Submission Info (Basic Launch)
 
-- **Upload build (unzipped):** `yoink-that-cow-crazygames.zip` (4.54 MB, ads off, Cloud Save + `muteAudio` wired)
+Updated 2026-12-20. The reviewer judges the first few minutes (Yeet & Upgrade was rejected for "overall quality" on 2026-12-17), so this game was checked as a new player first.
+
+- **Upload build:** fresh build ready in `crazygames-upload/game-files-v2/` (71 files, 12.18 MB raw; rebuilt from `npm run package` -> `yoink-that-cow-crazygames.zip`, 7.57 MB, CrazyGames SDK v3 injected, Cloud Save and `muteAudio` wired, ads off). Upload the loose files from `game-files-v2/` to the portal.
 - **Title:** Yoink That Cow!
-- **Short Pitch / Description:**
-  Grab your plunger cannon and yoink runaway farm animals right into the pen before the 60-second clock runs out! Read the WANTED board, zoom in, fire your plunger, and rapidly reel in cows, pigs, chickens, and giraffes to build fiery payout streaks — while dodging skunks, rampaging bulls, headbutting goats, and sneaky moon aliens! Complete rotating Farm Chores for permanent pay bonuses, earn 3 stars per biome, upgrade your Spring, Winch, Pocket Watch, Tip Jar, and Lucky Shoe in the barn Workshop, equip special Plunger Heads like Wide Mouth, Toffee, and Coin Magnet, and unlock 8 wild worlds from Sunny Farm and Frozen Bay to Moon Farm, Dino Valley, and Haunted Swamp!
+- **Short pitch:** Fire a plunger at runaway animals and yoink them into your pen before the clock runs out!
+- **Description:**
+  Read the WANTED board, zoom in, and plunge the right animal: cows, pigs, chickens, giraffes and more. Click fast to yoink it home, and fill orders for extra time. Grab the wrong one and it bites back: a skunk gasses you, a bull smashes your pen, a ghost goes BOO. Spend your pay on upgrades and silly plunger guns, and unlock 8 places, from Sunny Farm and Frozen Bay to the Moon, Dino Valley and the Haunted Swamp.
 - **Controls:**
-  - **Aim & Zoom:** Hold Left Mouse Button (or drag on touch)
-  - **Fire Plunger:** Release Mouse Button (or lift finger)
-  - **Yoink / Reel In:** Click / Tap rapidly once hooked
+  - **Desktop:** hold left mouse button to aim & zoom, let go to fire, click fast to yoink
+  - **Mobile / Touch:** tap an animal to fire, drag anywhere to look around, tap 🔍 to toggle zoom, tap fast to yoink
   - **Pause:** `Esc` or `P`
-- **Orientation:** Landscape & Portrait responsive
-- **Devices:** Desktop & Mobile
-- **Progress Save:** Yes, using the Data Module from the CrazyGames SDK
-- **Suggested Tags:** Casual, Funny, Physics, Aim, Animals, Arcade, Upgrade, 3D
-- **Storefront Covers in this folder:**
+- **Orientation:** landscape and portrait
+- **Devices:** desktop and mobile
+- **Progress save:** yes, the CrazyGames SDK Data module
+- **Suggested tags:** Casual, Funny, Animals, Aim, Arcade, Upgrade, 3D
+- **Store covers in this folder:**
   - `cover-landscape-1920x1080.png` (ready)
   - `cover-square-800x800.png` (ready)
-  - `cover-portrait-800x1200.png` *(generate once Nano Banana quota resets — prompt: 2:3 vertical version of `cover-square-800x800.png`)*
+  - `cover-portrait-800x1200.png` (ready, 800×1200 PNG matching the square & landscape art)
+- **Silent preview videos in this folder:**
+  - `video-landscape-1920x1080.mp4` (ready, 19.3 s, 60 fps, silent, 5 places + elephant camera splat)
+  - `video-portrait-1080x1620.mp4` (ready, 19.3 s, 60 fps, silent, 5 places + elephant camera splat)
 - **Still needed before clicking Submit:**
-  - 2:3 Portrait cover (`800×1200`)
-  - 2 silent 15–20s gameplay preview videos (16:9 and 2:3)
+  - a quick playtest on a real phone (portrait and landscape) and your own feel check on the fog timing, results card, and upgrades

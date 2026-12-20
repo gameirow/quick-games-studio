@@ -44,7 +44,7 @@ export class Game {
   private get place(): PlaceId { return this.save.place as PlaceId; }
   restart(): void {
     Animal.rule = RULE[this.place]; Animal.helmets(this.place === 'moon'); Animal.glows(this.place === 'night' || this.place === 'swamp'); this.torch.setOn(this.place === 'night'); setPlace(this.place); this.p.land.setFogWave(0);
-    const { gun, hud } = this.p; for (const a of [...this.field, ...this.guests.map((g) => g.a)]) this.rest(a); this.field.length = this.guests.length = this.coming.length = 0; this.hooked = null; gun.out = gun.taut = false; this.set('aim');
+    const { gun, hud } = this.p; for (const a of [...this.field, ...this.guests.map((g) => g.a)]) this.rest(a); this.field.length = this.guests.length = this.coming.length = 0; this.hooked = null; gun.out = gun.taut = false; this.p.aim.setTouchZoom(false); this.set('aim');
     this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start, RULE[this.place].want); this.shots = this.stink = this.slime = this.snow = this.poop = this.boo = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.born = this.time; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
   }
   private set(m: Mode): void { this.mode = m; this.t = 0; }
@@ -83,7 +83,10 @@ export class Game {
     if (l.bonusTime >= 1) hud.float(`+${Math.round(l.bonusTime)}s`, true); fanfare(); for (const q of this.guests) if (q.scored) { q.scored = false; if (q.a.state === 'pen') this.leave(q); } // the rest leave once they are back on their feet
     this.fill(false); hud.board(rules.order, true);
   }
-  private cash(): void { this.p.hud.cash(this.rules.animals + this.rules.orders + this.pickups.coins); }
+  private cash(): void {
+    const r = this.rules, k = this.pickups, payMult = this.fx.payMult * choreMultiplier(this.save.choresDone);
+    this.p.hud.cash(tally({ animals: r.animals, orders: r.orders, right: r.right, wrong: r.wrong, coins: k.coins, payMult }).total);
+  }
   // ---------------------------------------------------------------- coins and power-ups
   private grab(h: Hit): void {
     const e = this.pickups.take(h.s.id); if (e?.kind !== 'coin') return; play('coin', 1 + h.s.slot * 0.09, 0.8); this.p.puffs.burst(h.at, 6, 0xffd34a, 0.35, 4); this.cash();
@@ -118,7 +121,7 @@ export class Game {
     gild(g.a.rig.root, true, this.time); if ((this.glitter -= dt) <= 0) { this.glitter = 0.35; puffs.burst(C.copy(g.a.pos).setY(g.a.rig.root.position.y + g.a.rig.mid * 1.6), 2, 0xffe27a, 0.3, 2); }
   }
   private punish(a: Animal): void {
-    if (this.rules.state !== 'run') return; this.rules.landed(a.kind, false); this.p.hud.streak(0); this.p.hud.float(`-${CLOCK.penalty}s`, false); this.p.hud.shakeClock(); vary('wrong');
+    if (this.rules.state !== 'run') return; this.rules.landed(a.kind, false); this.cash(); this.p.hud.streak(0); this.p.hud.float(`-${CLOCK.penalty}s`, false); this.p.hud.shakeClock(); vary('wrong');
     if (a.kind === 'skunk') { this.stink = 1; play('spray'); play('raspberry', 1, 0.8); }
     else if (a.kind === 'alien') { this.slime = 1; play('slime'); play('alien', 1.15, 0.85); }
     else if (a.kind === 'pigeon') { this.poop = 1; play('raspberry'); play('pigeon'); }
@@ -161,7 +164,7 @@ export class Game {
   }
   private release(): void { if (!this.hooked) return; this.hooked = null; play('pop', 1.2, 0.6); this.home(false); }
   private finish(): void {
-    if (this.hooked) { const a = this.hooked, loose = this.mode === 'hooked'; this.release(); if (loose) a.free(); } this.p.aim.cancel(); this.over = 0; play('gong');
+    if (this.hooked) { const a = this.hooked, loose = this.mode === 'hooked'; this.release(); if (loose) a.free(); } this.p.aim.cancel(); this.p.aim.setTouchZoom(false); this.over = 0; play('gong');
     this.unGold(); this.p.picks.clear(); Animal.stare = 0; this.p.hud.streak(0);
     const r = this.rules, k = this.pickups;
     const payMult = this.fx.payMult * choreMultiplier(this.save.choresDone);
@@ -178,7 +181,7 @@ export class Game {
     store(this.save);
     this.p.hud.results(r, t, b.starPrize, b.record, this.save.coins, k.grabbed, k.coins, {
       chores: this.save.chores, completed: ch.completed, chorePrize: ch.rewardCoins,
-      choreMult: choreMultiplier(this.save.choresDone), shopReady: canAffordAny(this.save),
+      choreMult: choreMultiplier(this.save.choresDone), shopReady: canAffordAny(this.save), first: before === 0,
     });
     this.onFinish(before);
   }
@@ -193,7 +196,7 @@ export class Game {
   /** The animal under the crosshair: it gets nervous, and the ring closes. */
   private watched(): Animal | null { const ray = this.p.aim.sight(); for (const a of this.field) if (a.state === 'graze') for (const s of a.spheres()) if (ray.distanceToPoint(s.c) < s.r * 1.15) return a; return null; }
 
-  update(dt: number): void { if (this.freeze > 0) { this.freeze -= dt; return; } const n = Math.max(1, Math.ceil(dt / 0.017)); for (let i = 0; i < n; i++) this.step(dt / n); }
+  update(dt: number): void { if (this.freeze > 0) { this.freeze -= dt; return; } const n = dt > 0.036 ? 2 : 1; for (let i = 0; i < n; i++) this.step(dt / n); }
   private step(dt: number): void {
     const { rules } = this, { gun, hud, aim, camera, land, puffs } = this.p; this.time += dt; this.t += dt;
     for (const a of [...this.field]) a.update(dt, this.time);
@@ -215,8 +218,8 @@ export class Game {
       }
     }
     if (this.quakeLeft > 0) { this.quakeLeft = Math.max(0, this.quakeLeft - dt); this.shake = Math.max(this.shake, 0.32); }
-    if (rule.fogWave) { // a fog bank every 24 s from 6 s in: rolls in over 3 s, stays thick for 10, lifts over 3, then 8 s clear
-      const age = this.time - this.born, k = age < 6 ? 0 : (age - 6) % 24; land.setFogWave(THREE.MathUtils.smoothstep(k, 0, 3) * (1 - THREE.MathUtils.smoothstep(k, 13, 16)));
+    if (rule.fogWave) { // a fog bank every 22 s from 6 s in: rolls in over 2 s, stays thick for 5, lifts over 2, then 13 s clear
+      const age = this.time - this.born, k = age < 6 ? 0 : (age - 6) % 22; land.setFogWave(THREE.MathUtils.smoothstep(k, 0, 2) * (1 - THREE.MathUtils.smoothstep(k, 7, 9)));
     }
 
     const before = rules.state; rules.tick(dt); const s = Math.ceil(rules.clock), hot = rules.state === 'run' && rules.clock < 10;
@@ -238,8 +241,8 @@ export class Game {
     const panic = rules.state === 'run' ? clamp((10 - rules.clock) / 8, 0, 1) : 0, sh = this.shake * this.shake * rad(aim.fov) * 0.06 + panic * 0.0012 * (aim.fov / VIEW.fov);
     camera.fov = aim.fov; camera.updateProjectionMatrix(); camera.rotation.set(aim.pitch + Math.sin(T * 71) * sh, aim.yaw + Math.sin(T * 59 + 1) * sh, Math.sin(T * 47) * sh * 0.6); camera.updateMatrixWorld(); this.torch.aim(aim.sight()); land.setPanic(panic); gun.update(dt, T, aim.ptr); puffs.update(dt, camera);
 
-    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !this.hooked && rules.state !== 'over', loaded, !!w); hud.clock(rules.clock, hot); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime, this.snow, this.poop, this.boo);
-    if (rules.state === 'ready' && loaded) hud.say(aim.touch ? 'Drag to aim, let go to fire' : 'Hold to zoom, let go to fire'); else if (this.mode === 'hooked' && rules.right + rules.wrong < 3) hud.say(aim.touch ? 'TAP TO YOINK!' : 'CLICK TO YOINK!', true); else hud.say('');
+    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !aim.touch && !this.hooked && rules.state !== 'over', loaded, !!w); hud.zoomState(aim.isTouchZoomed, aim.touch && loaded && rules.state !== 'over'); hud.clock(rules.clock, hot); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime, this.snow, this.poop, this.boo);
+    if (rules.state === 'ready' && loaded) hud.say(aim.touch ? 'Tap to fire · Drag to look' : 'Hold to zoom, let go to fire'); else if (this.mode === 'hooked' && rules.right + rules.wrong < 3) hud.say(aim.touch ? 'TAP TO YOINK!' : 'CLICK TO YOINK!', true); else hud.say('');
   }
 
   // ---------------------------------------------------------------- for tests

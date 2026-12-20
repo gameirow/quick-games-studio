@@ -11,7 +11,7 @@ import { PickupsView } from './pickups3d.ts';
 import { Puffs } from './puffs.ts';
 import { Quality } from './quality.ts';
 import { KINDS, alienRig, loadRig, type Kind } from './rig.ts';
-import { isOpen, kinds, openEvery, playable, type PlaceId } from './rules/places.ts';
+import { kinds, openEvery, type PlaceId } from './rules/places.ts';
 import { Game } from './round.ts';
 import { ambience, heard, music, mute, setSfx, unlock } from './sound.ts';
 import { QUALITY, VIEW } from './tuning.ts';
@@ -31,27 +31,27 @@ function portalMute(apply: (on: boolean) => void): void {
 async function start(): Promise<void> {
   portalSdk.loadingStart(); let paused = false, adMuted = false, setMuted = false; const muting = () => mute(adMuted || setMuted);
   const portal = portalSdk.init({ onPause: () => { paused = true; }, onResume: () => { paused = false; last = performance.now(); }, onMute: (m) => { adMuted = m; muting(); } }).catch(() => 'standalone');
-  const canvas = document.getElementById('c') as HTMLCanvasElement, renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const mobile = matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  const canvas = document.getElementById('c') as HTMLCanvasElement, renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 700); camera.position.copy(EYE); camera.rotation.order = 'YXZ'; scene.add(camera);
   const [gunP, rigsP, picksP] = [Gun.load(scene, camera), Promise.all([...new Set([...KINDS, ...kinds(loadGame().place as PlaceId)])].filter((k) => k !== 'alien').map(loadRig)), PickupsView.load(scene)];
   await portal; useCrazyGamesData([KEY]);
-  const [land, gun, baseSrc, picks] = await Promise.all([buildField(scene, lookOf(loadGame().place)), gunP, rigsP, picksP]);
+  const [land, gun, baseSrc, picks] = await Promise.all([buildField(scene, lookOf(loadGame().place), mobile), gunP, rigsP, picksP]);
   const src = [...baseSrc, alienRig(baseSrc.find((q) => q.kind === 'cow')!)], hud = new Hud(portraits(renderer, src));
   /** The farm's animals and the saved place's load first; another place's load when it is picked, or quietly once the game runs. */
   const loading = new Map<Kind, Promise<void>>(), load = (k: Kind) => { let p = loading.get(k); if (!p) { p = loadRig(k).then((q) => { src.push(q); hud.addFaces(portraits(renderer, [q])); }, (e) => { loading.delete(k); throw e; }); loading.set(k, p); } return p; };
   const need = (ks: Kind[]): Promise<void> => Promise.all(ks.filter((k) => !src.some((q) => q.kind === k)).map(load)).then(() => {});
   portalMute((on) => { setMuted = on; muting(); });
-  let sharp: number = QUALITY.sharp; function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+  let sharp: number = mobile ? QUALITY.mobileSharp : QUALITY.sharp; function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
   const quality = new Quality([
     () => { const was = renderer.getPixelRatio(); sharp = 1; resize(); return renderer.getPixelRatio() < was; }, // sharpness: costs most on phones with dense screens
     () => { land.sun.castShadow = false; return true; },
-    () => { land.thin(QUALITY.grass); land.low(); return true; },
+    () => { land.thin(mobile ? 0.18 : QUALITY.grass); if (!mobile) land.low(); return true; },
   ]);
   const aim = new Aim(canvas, camera, unlock), game = new Game({ src, scene, camera, aim, gun, hud, puffs: new Puffs(scene), land, picks });
   // ?playtest on the test site or this computer (never a portal): every place open and money for every gun
   if (new URLSearchParams(location.search).has('playtest') && /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) { openEvery(); if (game.save.coins < 100000) { game.save.coins = 100000; store(game.save); } }
   const shop = new Workshop(game.save), places = placePicker(game, land, hud, need);
-  setTimeout(() => { for (const id of playable()) if (isOpen(id, game.save.caught)) need(kinds(id)).catch(() => {}); }, 4000);
   let userPaused = false;
   const syncAudio = () => { setSfx(game.save.sound); hud.audioState(game.save.sound, game.save.music); };
   syncAudio();
@@ -67,13 +67,15 @@ async function start(): Promise<void> {
   hud.onPauseShop = () => { setUserPause(false); shop.open(); };
   hud.onToggleSfx = () => { unlock(); game.save.sound = !game.save.sound; store(game.save); syncAudio(); };
   hud.onToggleMus = () => { unlock(); game.save.music = !game.save.music; store(game.save); syncAudio(); };
+  hud.onToggleZoom = () => { unlock(); aim.toggleTouchZoom(); };
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { if (shop.isOpen || game.rules.state === 'over') return; e.preventDefault(); setUserPause(!userPaused); }
     else if (e.code === 'Space' && userPaused) { e.preventDefault(); setUserPause(false); }
   });
-  game.onShop = () => { setUserPause(false); shop.open(); }; game.onRestart = () => { setUserPause(false); shop.close(); }; shop.onPlay = () => { if (game.rules.state === 'over') game.again(); else game.restart(); }; let time = 0, frames = 0, last = performance.now(), manual = false, was = game.rules.state;
-  const draw = () => { renderer.shadowMap.needsUpdate = frames++ % 2 === 0; renderer.render(scene, camera); }; // shadows every second frame: nobody sees it, and it saves a millisecond
+  game.onShop = () => { setUserPause(false); shop.open(); }; game.onRestart = () => { setUserPause(false); shop.close(); }; shop.onPlay = () => game.restart(); let time = 0, frames = 0, last = performance.now(), manual = false, was = game.rules.state;
+  const shadowStep = mobile ? 4 : 2;
+  const draw = () => { renderer.shadowMap.needsUpdate = frames++ % shadowStep === 0; renderer.render(scene, camera); }; // shadows every few frames saves huge GPU time on mobile
   const tick = (dt: number) => { time += dt; land.update(time); if (!shop.isOpen) game.update(dt); }; // the field waits behind the workshop: no unseen animals digging and hissing
   /** The portal hears when play starts and stops: the results card is a pause, Play again starts again. */
   const signal = () => { const s = game.rules.state; if (s === was) return; if (s === 'over') portalSdk.gameplayStop(); else if (was === 'over') portalSdk.gameplayStart(); was = s; };

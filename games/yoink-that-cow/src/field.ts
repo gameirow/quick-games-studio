@@ -30,7 +30,7 @@ async function model(name: string): Promise<THREE.BufferGeometry | null> {
   try { let g: THREE.BufferGeometry | null = null; (await loader.loadAsync(`${ART}${name}.glb`)).scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) g = (o as THREE.Mesh).geometry; }); return g; } catch { return null; }
 }
 
-export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): Promise<Field> {
+export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!, mobile = false): Promise<Field> {
   const red = { value: 0 }, warm = new THREE.Color(0xff9a7a), day = new THREE.Color(), fog = new THREE.Fog(0, 95, 330); scene.fog = fog;
   const lo = { value: new THREE.Vector3() }, hi = { value: new THREE.Vector3() }, night = { value: 0 }, earth = { value: 0 };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({
@@ -48,15 +48,16 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
       vec3 b = mix(vec3(1.,.62,.42), vec3(.72,.16,.28), smoothstep(0.,.55,h)); gl_FragColor = vec4(mix(a,b,red),1.); }`,
   })); sky.renderOrder = -2; scene.add(sky);
   const hemi = new THREE.HemisphereLight(), hemiDay = new THREE.Color(), hemiRed = new THREE.Color(0xffb49a), sun = new THREE.DirectionalLight(); sun.position.set(45, 80, 10); sun.target.position.set(0, 0, -55);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 190 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(hemi, sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 190 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(hemi, sun, sun.target);
 
-  const ground = buildGround(); scene.add(ground); const grass = growGrass(scene), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ground = buildGround(); scene.add(ground); const grass = growGrass(scene, mobile), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const { pen } = FIELD, dirt = penFloor(pen.hw / pen.hd);
   let snowFloor: THREE.Texture | undefined;
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(pen.hw * 2 + 0.7, pen.hd * 2 + 0.7).rotateX(-Math.PI / 2).translate(pen.x, 0.05, pen.z), new THREE.MeshLambertMaterial({ map: dirt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); yard.receiveShadow = true; scene.add(yard);
-  let [[barnG, treeG, farG, fenceG, lookG, hayG], back] = await Promise.all([Promise.all(['barn', 'tree', 'tree-far', 'fence', 'lookout', 'hay'].map(model)), addBackdrop(scene, `${ART}${look.backdrop}.webp`)]);
+  const bgUrl = (name: string) => `${ART}${name}${mobile ? '-low' : ''}.webp`;
+  let [[barnG, treeG, farG, fenceG, lookG, hayG], back] = await Promise.all([Promise.all(['barn', 'tree', 'tree-far', 'fence', 'lookout', 'hay'].map(model)), addBackdrop(scene, bgUrl(look.backdrop))]);
   // a place whose painting won't load opens as the sunny farm instead of a black sky
-  if (!back && look !== LOOK.farm) { look = LOOK.farm!; back = await addBackdrop(scene, `${ART}${look.backdrop}.webp`); }
+  if (!back && look !== LOOK.farm) { look = LOOK.farm!; back = await addBackdrop(scene, bgUrl(look.backdrop)); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
   const place = (g: THREE.BufferGeometry | null, at: { x: number; y: number; z: number; yaw?: number; tilt?: number; sx?: number; s?: number }[], shadow = true) => {
     if (!g) return null; const im = new THREE.InstancedMesh(g, mat, at.length); at.forEach((a, i) => im.setMatrixAt(i, M.compose(P.set(a.x, a.y, a.z), Q.setFromEuler(E.set(0, a.yaw ?? 0, a.tilt ?? 0, 'YXZ')), S.set((a.s ?? 1) * (a.sx ?? 1), a.s ?? 1, a.s ?? 1)))); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im;
@@ -181,5 +182,5 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!): P
   dress(look);
   const low = () => { void swap(`${ART}${now.backdrop}-low.webp`); };
   return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna, !!now.city), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; park?.update(t); }, setPanic, setFogWave,
-    async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(`${ART}${l.backdrop}.webp`))) return false; dress(l); return true; } };
+    async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(bgUrl(l.backdrop)))) return false; dress(l); return true; } };
 }

@@ -98,11 +98,17 @@ export class Animal {
   }
   constructor(kind: Kind, src: RigSource, scene: THREE.Scene, emit: Events) { this.kind = kind; this.emit = emit; this.scene = scene; this.spec = SPEC[kind]; this.rig = new Rig(src); scene.add(this.rig.root); Animal.made.push(this); this.dress(); if (kind === 'alien') this.dressAlien(); if (Animal.glowing) this.rig.glow(true); }
 
-  place(x: number, z: number, yaw: number): void { this.pos.set(x, 0, z); this.goal.copy(this.pos); this.vx = this.vz = 0; this.yaw = yaw; this.set('graze'); this.tumble = 0; this.wait = rnd(2, 4); }
+  /** Put down standing still: nothing carries over from what it was doing before, so a new round's herd doesn't hop, stretch or swing its heads on the first frames. */
+  place(x: number, z: number, yaw: number): void {
+    this.pos.set(x, 0, z); this.goal.copy(this.pos); this.vx = this.vz = 0; this.yaw = yaw; this.set('graze'); this.tumble = 0; this.wait = rnd(2, 4);
+    this.hop = this.hopV = this.sink = this.panic = this.wary = this.juke = this.jukeT = this.flap = this.mouth = 0; this.eating = false; this.lids = 0.42; this.jumpIn = rnd(1, 4); this.axis.set(0, 1, 0);
+    for (const [s, x0] of [[this.bend, 0], [this.sway, 0], [this.neck, 1], [this.long, 1], [this.eyes, 1], [this.splay, 0], [this.trail, 0]] as const) { s.x = x0; s.v = 0; }
+  }
   walkTo(x: number, z: number): void { this.goal.set(x, 0, z); }
   /** Somewhere in its own part of the field; fromSide: it walks in from the edge. */
   placeInField(fromSide = false): void {
     const z = -rnd(...this.spec.zone), half = Math.min(34, -z * 0.42), x = rnd(-half, half); this.place(x, z, rnd(0, TAU)); this.wait = rnd(0, 3); if (this.mud) this.mud.visible = false;
+    if (!fromSide && this.spec.graze > 0 && this.wait < 2.6 && this.wait > 0.5) this.bend.x = this.spec.graze; // one that starts out eating already has its head down
     if (Animal.rule.slip && clearIgloos(this.pos)) this.goal.copy(this.pos);
     if (Animal.rule.dodge && clearFountain(this.pos)) this.goal.copy(this.pos);
     if (fromSide) { this.pos.x = (Math.random() < 0.5 ? -1 : 1) * (half + rnd(22, 34)); this.wait = 0; }

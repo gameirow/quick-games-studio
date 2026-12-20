@@ -4,7 +4,7 @@ import { Animal } from './animal.ts';
 import type { RigSource } from './rig.ts';
 import type { Chore } from './rules/chores.ts';
 import type { Item, Kind, Round } from './rules/orders.ts';
-import { STARS, type Tally } from './rules/pay.ts';
+import { type Tally } from './rules/pay.ts';
 
 export interface ResultsMeta {
   chores: Chore[];
@@ -12,6 +12,8 @@ export interface ResultsMeta {
   chorePrize: number;
   choreMult: number;
   shopReady: boolean;
+  /** The player's very first round: no chore yet, one thing at a time. */
+  first?: boolean;
 }
 
 const $ = (id: string) => document.getElementById(id)!, PAPER = 0xf7e7c0, money = (n: number) => '$' + n.toLocaleString('en-US');
@@ -34,7 +36,7 @@ export function portraits(renderer: THREE.WebGLRenderer, src: RigSource[]): Reco
 export class Hud {
   onAgain: () => void = () => {}; onShop: () => void = () => {}; onPlace: (id: string) => void = () => {};
   onPause: () => void = () => {}; onResume: () => void = () => {}; onRestart: () => void = () => {}; onPauseShop: () => void = () => {};
-  onToggleSfx: () => void = () => {}; onToggleMus: () => void = () => {};
+  onToggleSfx: () => void = () => {}; onToggleMus: () => void = () => {}; onToggleZoom: () => void = () => {};
   private face: Record<Kind, string>; private shown: Record<string, string> = {};
   /** Portraits of animals that loaded later. */ addFaces(f: Partial<Record<Kind, string>>): void { Object.assign(this.face, f); }
   constructor(face: Record<Kind, string>) {
@@ -42,7 +44,8 @@ export class Hud {
     // #over always fills the window, whatever the card's type size: refit whenever the window changes
     new ResizeObserver(() => this.fit()).observe($('over'));
     $('over').addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#againRow,#placeRow')) this.skip(); });
-    for (const id of ['btnSfx', 'btnMus', 'btnPause']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+    for (const id of ['btnSfx', 'btnMus', 'btnPause', 'btnZoom']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+    $('btnZoom').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleZoom(); });
     $('btnSfx').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleSfx(); });
     $('btnMus').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onToggleMus(); });
     $('btnPause').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onPause(); });
@@ -62,6 +65,8 @@ export class Hud {
     ps.textContent = sound ? '🔊 Sound: ON' : '🔇 Sound: OFF'; ps.classList.toggle('off', !sound);
     pm.textContent = music ? '🎵 Music: ON' : '🔇 Music: OFF'; pm.classList.toggle('off', !music);
   }
+  /** Syncs the touch zoom toggle button state. */
+  zoomState(on: boolean, show: boolean): void { const z = $('btnZoom'); z.classList.toggle('on', on); z.classList.toggle('show', show); }
   /** Shows or hides the Pause modal. */
   setPaused(on: boolean): void { $('pause').classList.toggle('show', on); }
   private text(id: string, t: string): void { if (this.shown[id] !== t) $(id).textContent = this.shown[id] = t; }
@@ -121,24 +126,21 @@ export class Hud {
     scare.style.transform = boo ? `scale(${0.95 + 0.4 * boo ** 7})` : '';
     const w = $('snow'); w.style.opacity = String(Math.min(1, snow * 2.2)); w.style.transform = snow > 0 ? `translateY(${((1 - snow) * 12).toFixed(1)}%) scale(${(1 + Math.max(0, snow - 0.92) * 3).toFixed(3)})` : ''; // hits a little big, then slides down as it melts
   }
-  /** The card adds itself up in front of you, line by line. A press anywhere on it skips to the end. */
-  results(r: Round, t: Tally, starPrize: number, record: boolean, _total: number, _coins: number, coinPay: number, meta?: ResultsMeta): void {
-    // short on purpose: three sums and one bonus, one goal, one chore. The cash is on the HUD already.
-    const next = STARS[t.stars], row = (a: string, b: string | number, c = '', cls = '') => `<tr class="${cls}"><td>${a}<td>${b}<td>${c}`;
-    const chorePrize = meta?.chorePrize ?? 0, bonus = coinPay + starPrize + chorePrize, base = t.total - coinPay, earned = t.total + starPrize + chorePrize;
-    $('card').innerHTML = `<h1>TIME!</h1><div class="stars">${'<i>★</i>'.repeat(3)}</div><table>${row('Right animals', r.right, '$0')}${row('Orders', r.done, '$0')}${row('Accuracy', `${Math.round(t.accuracy * 100)}%`, `x${t.times}`, r.wrong ? 'bad' : '')}${row('Bonus', '', '$0', 'prize')}</table><h2><small>YOU EARN</small><span>$0</span></h2><p>${next ? `Next star: ${next} right animals${t.stars === 2 ? ', at most 1 wrong' : ''}` : 'All three stars!'}</p>`;
-    const rows = [...$('card').querySelectorAll('tr')], cell = (i: number) => rows[i].lastElementChild as HTMLElement, earn = $('card').querySelector('h2 span') as HTMLElement, stars = $('card').querySelectorAll('.stars i');
-    const bonusRow = rows[3]; if (!bonus) bonusRow.remove();
-    // one chore, the one nearest done
-    const near = (meta?.chores ?? []).filter((c) => c.progress < c.target).sort((a, b) => b.progress / b.target - a.progress / a.target)[0], choresEl = $('chores');
+  /** The card adds itself up in front of you. A press anywhere on it skips to the end. */
+  results(_r: Round, t: Tally, starPrize: number, record: boolean, _total: number, _coins: number, _coinPay: number, meta?: ResultsMeta): void {
+    // short on purpose: the stars, what this round earned, and any one-off prize on its own line, so a round's pay can be compared with the last. The cash is on the HUD already.
+    const chorePrize = meta?.chorePrize ?? 0, gifts = [starPrize ? `+${money(starPrize)} star prize` : '', chorePrize ? `+${money(chorePrize)} chore` : ''].filter(Boolean).join(' · ');
+    $('card').innerHTML = `<h1>TIME!</h1><div class="stars">${'<i>★</i>'.repeat(3)}</div><h2><small>YOU EARN</small><span>$0</span></h2>${gifts ? `<p class="gift">${gifts}</p>` : ''}`;
+    const earn = $('card').querySelector('h2 span') as HTMLElement, stars = $('card').querySelectorAll('.stars i'), gift = $('card').querySelector('.gift');
+    // one chore, the one nearest done, from the second round on
+    const near = meta?.first ? undefined : (meta?.chores ?? []).filter((c) => c.progress < c.target).sort((a, b) => b.progress / b.target - a.progress / a.target)[0], choresEl = $('chores');
     choresEl.innerHTML = near ? `<div class="choreTop"><span>Chore: ${near.label}</span><b>${near.progress}/${near.target}</b></div><div class="choreBar"><i style="width:${Math.min(100, Math.round((near.progress / Math.max(1, near.target)) * 100))}%"></i></div>` : '';
     choresEl.style.display = near ? 'block' : 'none';
     $('toShop').classList.toggle('ready', Boolean(meta?.shopReady));
-    const plan: [number, () => void][] = [], show = (i: number, to?: number) => () => { rows[i].classList.add('in'); if (to !== undefined) this.count(cell(i), 0, to, 250); this.onBeat('row', i); };
-    let at = 350; for (const [i, to] of [[0, r.animals], [1, r.orders], [2]] as [number, number?][]) { plan.push([at, show(i, to)]); at += 280; }
-    plan.push([at += 80, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, base, 650); this.onBeat('earn'); }]); at += 700;
+    const plan: [number, () => void][] = []; let at = 350;
+    plan.push([at, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, t.total, 650); this.onBeat('earn'); }]); at += 700;
     for (let n = 0; n < t.stars; n++) plan.push([at += 260, () => { stars[n].classList.add('got'); this.onBeat('star', n); }]);
-    if (bonus) { plan.push([at += 340, () => { bonusRow.classList.add('in'); this.count(cell(3), 0, bonus, 250); this.count(earn, base, earned, 420); this.onBeat('prize'); }]); at += 420; }
+    if (gift) { plan.push([at += 340, () => { gift.classList.add('in'); this.onBeat('prize'); }]); at += 300; }
     plan.push([at + 250, () => { $('card').classList.add('done'); if (record) { $('card').querySelector('h1')!.textContent = 'NEW RECORD!'; $('card').classList.add('record'); } this.onBeat('done', record ? 1 : 0); if (!t.stars) this.onBeat('nostars'); }]);
     $('card').classList.remove('done', 'record'); $('over').classList.add('show'); this.fit(); this.play(plan);
   }

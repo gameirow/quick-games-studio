@@ -16,12 +16,12 @@ test('a version 1 save keeps coins, stars, best and caught; new fields default',
 });
 test('unknown gun, head, rope, place or levels fall back, coins are kept', () => {
   box.set(KEY, JSON.stringify({ v: 3, coins: 900, gun: 'saucer', head: 7, rope: 'spaghetti', place: 'mars', levels: { spring: 99, winch: -2, watch: 'x', laser: 4 }, owned: ['gun:saucer', 'gun:moo', 5, null] })); const s = loadGame();
-  assert.deepEqual([s.coins, s.gun, s.head, s.rope, s.place], [900, 'red', 'classic', 'own', 'farm']); assert.deepEqual(s.levels, { spring: 5, winch: 0, watch: 0, tip: 0, lucky: 0 }); assert.deepEqual(s.owned, ['gun:moo']);
+  assert.deepEqual([s.coins, s.gun, s.head, s.rope, s.place], [900, 'red', 'classic', 'own', 'farm']); assert.deepEqual(s.levels, { spring: 3, winch: 0, watch: 0, tip: 0, lucky: 0 }); assert.deepEqual(s.owned, ['gun:moo']);
   box.set(KEY, JSON.stringify({ gun: 'moo', owned: [] })); assert.equal(loadGame().gun, 'red'); // equipped but not owned: back to Old Red
 });
 test('star prizes are paid once ever, and only the new ones', () => {
-  const s = loadGame(); assert.equal(bank(s, 'farm', round(1, 100)).starPrize, 200); assert.equal(bank(s, 'farm', round(1, 50)).starPrize, 0); assert.equal(bank(s, 'farm', round(3, 100)).starPrize, 1200); assert.equal(bank(s, 'farm', round(3, 100)).starPrize, 0);
-  const again = loadGame(); assert.equal(again.coins, 100 + 200 + 50 + 100 + 1200 + 100); assert.equal(again.stars.farm, 3); assert.equal(again.caught, 40);
+  const s = loadGame(); assert.equal(bank(s, 'farm', round(1, 100)).starPrize, 150); assert.equal(bank(s, 'farm', round(1, 50)).starPrize, 0); assert.equal(bank(s, 'farm', round(3, 100)).starPrize, 900); assert.equal(bank(s, 'farm', round(3, 100)).starPrize, 0);
+  const again = loadGame(); assert.equal(again.coins, 100 + 150 + 50 + 100 + 900 + 100); assert.equal(again.stars.farm, 3); assert.equal(again.caught, 40);
 });
 test('a record needs to beat the last best; the first round is no record', () => { const s = loadGame(); assert.equal(bank(s, 'farm', round(0, 100)).record, false); assert.equal(bank(s, 'farm', round(0, 100)).record, false); assert.equal(bank(s, 'farm', round(0, 101)).record, true); assert.equal(loadGame().best.farm, 101); });
 test("damaged saves still load (a broken one may come back from this session's memory)", () => {
@@ -36,7 +36,7 @@ test('CrazyGames cloud save migrates localStorage once and stops writing to loca
   assert.equal(useCrazyGamesData([KEY]), true); assert.equal(saveBackend(), 'crazygames-data');
   assert.equal(box.has(KEY), false); // removed from localStorage after migration
   const s = loadGame(); assert.deepEqual([s.coins, s.caught, s.place], [777, 45, 'night']);
-  bank(s, 'night', round(1, 100)); assert.equal(box.has(KEY), false); assert.equal(loadGame().coins, 777 + 100 + 200);
+  bank(s, 'night', round(1, 100)); assert.equal(box.has(KEY), false); assert.equal(loadGame().coins, 777 + 100 + 150);
 });
 test('disabled CrazyGames data module falls back cleanly to localStorage', () => {
   win.CrazyGames = { SDK: { data: { getItem() { throw new Error('dataModuleDisabled'); }, setItem() {}, removeItem() {} } } };

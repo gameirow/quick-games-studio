@@ -8,12 +8,13 @@ export type GunId = 'red' | 'moo' | 'cluck' | 'trombone' | 'sweet' | 'flush';
 export type RopeId = 'own' | 'sausages' | 'scarf' | 'lights';
 export type Item = { tab: 'upgrade'; id: Upgrade } | { tab: 'head'; id: HeadId } | { tab: 'gun'; id: GunId } | { tab: 'rope'; id: RopeId };
 
-export const UPGRADE_PRICE: readonly number[] = [250, 500, 900, 1500, 2500];
+/** Three levels, each one you can feel in the next round. */
+export const UPGRADE_PRICE: readonly number[] = [400, 1200, 3000];
 export const UPGRADES: Record<Upgrade, { name: string; line: string }> = {
-  spring: { name: 'Spring', line: 'The plunger flies faster' },
-  winch: { name: 'Winch', line: 'The plunger is back sooner' },
-  watch: { name: 'Pocket watch', line: '2 more seconds at the start' },
-  tip: { name: 'Tip Jar', line: '+10% pay from animals & orders' },
+  spring: { name: 'Spring', line: 'The plunger flies 12% faster' },
+  winch: { name: 'Winch', line: 'The plunger is back 16% sooner' },
+  watch: { name: 'Pocket watch', line: '4 more seconds at the start' },
+  tip: { name: 'Tip Jar', line: '+20% pay from animals & orders' },
   lucky: { name: 'Lucky Shoe', line: 'More golden animals & longer power-ups' },
 };
 export const HEADS: Record<HeadId, { price: number; name: string; line: string }> = {
@@ -64,15 +65,15 @@ export interface Effects {
 export function effects(s: Save): Effects {
   const { spring, winch, watch, tip, lucky } = s.levels, wide = s.head === 'wide', toffee = s.head === 'toffee', magnet = s.head === 'magnet';
   return {
-    speed: (1 + 0.06 * spring) * (wide ? 0.75 : 1),
-    home: 1 - 0.1 * winch,
-    start: 2 * watch,
+    speed: (1 + 0.12 * spring) * (wide ? 0.75 : 1),
+    home: 1 - 0.16 * winch,
+    start: 4 * watch,
     forgive: wide ? 1.6 : 1,
     pullsLess: toffee ? 1 : 0,
     letGo: toffee ? 3.5 : GUN.letGo,
-    payMult: 1 + 0.1 * tip,
-    goldBonus: 0.06 * lucky,
-    powerSec: 0.8 * lucky,
+    payMult: 1 + 0.2 * tip,
+    goldBonus: 0.1 * lucky,
+    powerSec: 1.4 * lucky,
     coinReach: magnet ? 2.2 : 1,
     coinMult: magnet ? 1.5 : 1,
   };

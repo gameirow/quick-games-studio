@@ -8,7 +8,8 @@ import { play, prepare, setGun, vary } from './sound.ts';
 
 const $ = (id: string) => document.getElementById(id)!, money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 type Tab = Item['tab'];
-const TABS: [Tab, string][] = [['gun', 'Guns'], ['head', 'Heads'], ['rope', 'Ropes'], ['upgrade', 'Upgrades']];
+/** Upgrades first: they are what make the next round better. Guns, heads and ropes are for fun and style. */
+const TABS: [Tab, string][] = [['upgrade', 'Upgrades'], ['gun', 'Guns'], ['head', 'Heads'], ['rope', 'Ropes']];
 /** Guns with a model so far; the rest show as "?". */
 const READY = Object.keys(GUN_MODEL) as GunId[], MODEL = GUN_MODEL;
 const list = (tab: Tab): Item[] => (tab === 'gun' ? (Object.keys(GUNS) as GunId[]).map((id) => ({ tab, id })) : tab === 'head' ? (Object.keys(HEADS) as HeadId[]).map((id) => ({ tab, id })) : tab === 'rope' ? (Object.keys(ROPES) as RopeId[]).map((id) => ({ tab, id })) : (Object.keys(UPGRADES) as Upgrade[]).map((id) => ({ tab, id }))) as Item[];
@@ -30,7 +31,7 @@ export class Workshop {
     stage.addEventListener('pointermove', (e) => { if (e.pointerId !== drag) return; this.spin = (e.clientX - x0) * 0.012; this.turn += this.spin; x0 = e.clientX; });
     for (const n of ['pointerup', 'pointercancel'] as const) stage.addEventListener(n, () => { drag = null; });
   }
-  open(): void { this.isOpen = true; this.cash = this.save.coins; this.tab = 'gun'; this.pick = { tab: 'gun', id: this.save.gun }; $('shop').classList.add('show'); $('hud').style.visibility = 'hidden'; void this.build(); this.draw(); }
+  open(): void { this.isOpen = true; this.cash = this.save.coins; this.tab = 'upgrade'; this.pick = list('upgrade').find((it) => { const p = price(this.save, it); return p !== null && p <= this.save.coins; }) ?? list('upgrade')[0]; $('shop').classList.add('show'); $('hud').style.visibility = 'hidden'; void this.build(); this.draw(); }
   close(): void { this.isOpen = false; $('shop').classList.remove('show'); $('hud').style.visibility = ''; }
   update(dt: number): void {
     this.time += dt; this.kick = Math.max(0, this.kick - dt * 4); this.spin *= Math.exp(-dt * 3); this.turn += dt * ((Math.PI * 2) / 8) * (Math.abs(this.spin) > 0.002 ? 0 : 1); this.piece.rotation.y = this.turn; drip(this.cup, this.time); twinkle(this.time); wobble(this.cup, this.time, 0.2 + this.kick);

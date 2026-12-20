@@ -40,7 +40,7 @@ function writeRaw(key: string, value: Save): void {
 
 export interface Save {
   v: 2; coins: number; caught: number; stars: Record<string, number>; best: Record<string, number>; sound: boolean; music: boolean;
-  /** Workshop upgrades, 0 to 5. */ levels: Record<Upgrade, number>; /** Bought items as "gun:moo", "head:wide", "rope:scarf". */ owned: string[]; gun: GunId; head: HeadId; rope: RopeId; /** Last place played. */ place: string;
+  /** Workshop upgrades, 0 to 3; an older save with more is clamped to 3. */ levels: Record<Upgrade, number>; /** Bought items as "gun:moo", "head:wide", "rope:scarf". */ owned: string[]; gun: GunId; head: HeadId; rope: RopeId; /** Last place played. */ place: string;
   /** Rotating 3-slot farm chores and total completed count. */ chores: Chore[]; choresDone: number;
 }
 /** Every place the save may name; the place rules come in their own file. */

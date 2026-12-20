@@ -4,6 +4,8 @@ export type Kind = 'chicken' | 'pig' | 'cow' | 'giraffe' | 'skunk' | 'goat' | 'b
 export interface Item { kind: Kind; need: number; got: number; /** Right ones still flying. */ air: number }
 export interface Landed { right: boolean; pay: number; orderDone: boolean; bonusTime: number }
 export const CLOCK = { start: 60, max: 90, penalty: 5 };
+/** Every filled order pays the same: a prize that grew with each order made a lucky round worth several unlucky ones. */
+export const ORDER_PRIZE = 60;
 const PRICE: Partial<Record<Kind, number>> = { chicken: 10, pig: 15, cow: 20, giraffe: 40, penguin: 10, seal: 20, reindeer: 40,
   ostrich: 10, zebra: 20, elephant: 40, babydino: 10, trike: 20, longneck: 40, toad: 10, bat: 20, gator: 40 };
 /** What a place's board asks for: its kinds, smallest first (the last, the biggest, is never asked for more than twice), and its first three orders. */
@@ -27,7 +29,7 @@ export class Round {
     const o = this.order.find((q) => q.kind === k && q.air > 0); if (!o) return l;
     o.air--; o.got++; this.caught.push(k); this.right++; this.byKind[k] = (this.byKind[k] ?? 0) + 1; l.right = true; l.pay = Math.round((PRICE[k] ?? 10) * (1 + Math.min(this.streak, 5) * 0.1)); this.animals += l.pay; this.streak++; if (this.streak > this.maxStreak) this.maxStreak = this.streak;
     if (this.order.every((q) => q.got >= q.need)) {
-      const total = this.order.reduce((s, q) => s + q.need, 0), before = this.clock, prize = 25 * this.level; this.addTime(Math.max(4, Math.round(2 + total * 2.3 - Math.min(5, this.level * 0.4))));
+      const total = this.order.reduce((s, q) => s + q.need, 0), before = this.clock, prize = ORDER_PRIZE; this.addTime(Math.max(4, Math.round(2 + total * 2.3 - Math.min(5, this.level * 0.4))));
       l.orderDone = true; l.bonusTime = this.clock - before; l.pay += prize; this.orders += prize; this.done++; this.level++; this.next();
     }
     return l;
