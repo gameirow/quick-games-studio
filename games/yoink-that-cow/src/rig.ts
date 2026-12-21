@@ -143,4 +143,11 @@ export class Rig {
     this.b.tail1.o.rotation.set(this.wob * 0.9, 0, idle * (1 - Math.min(1, Math.abs(this.wob)))); this.b.tail2.o.rotation.set(this.wob * 0.7, 0, idle * 1.2);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) if (this.b[`ear${n}`]) this.b[`ear${n}`].o.rotation.set(0, s * this.wob * 0.8, s * (-0.25 * Math.abs(this.wob) + (n === 'L' ? flick : 0)));
   }
+  /** Frees this clone's skeleton GPU bone texture when an animal is pruned after leaving a place. */
+  dispose(): void {
+    this.root.traverse((o) => {
+      const s = o as THREE.SkinnedMesh;
+      if (s.isSkinnedMesh && s.skeleton?.boneTexture) { s.skeleton.boneTexture.dispose(); s.skeleton.boneTexture = null; }
+    });
+  }
 }

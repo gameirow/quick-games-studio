@@ -62,7 +62,7 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!, mo
   const place = (g: THREE.BufferGeometry | null, at: { x: number; y: number; z: number; yaw?: number; tilt?: number; sx?: number; s?: number }[], shadow = true) => {
     if (!g) return null; const im = new THREE.InstancedMesh(g, mat, at.length); at.forEach((a, i) => im.setMatrixAt(i, M.compose(P.set(a.x, a.y, a.z), Q.setFromEuler(E.set(0, a.yaw ?? 0, a.tilt ?? 0, 'YXZ')), S.set((a.s ?? 1) * (a.sx ?? 1), a.s ?? 1, a.s ?? 1)))); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im;
   };
-  const [bx, bz, yaw] = FIELD.barn; const barn = place(barnG, [{ x: bx, y: groundY(bx, bz) - 0.3, z: bz, yaw }]); place(lookG, [{ x: EYE.x, y: EYE.y, z: EYE.z, yaw: 0.42 }], false);
+  const [bx, bz, yaw] = FIELD.barn; const barn = place(barnG, [{ x: bx, y: groundY(bx, bz) - 0.3, z: bz, yaw }], !mobile); place(lookG, [{ x: EYE.x, y: EYE.y, z: EYE.z, yaw: 0.42 }], false);
   // warm lit barn windows at night, glowing right on the windowpanes (props.py front face is z = +6.20)
   const barnLights = new THREE.Group(), winM = new THREE.MeshBasicMaterial({ color: 0xffd27a, fog: false, side: THREE.DoubleSide });
   barnLights.position.set(bx, groundY(bx, bz) - 0.3, bz); barnLights.rotation.y = yaw;
@@ -78,7 +78,7 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!, mo
   const rails: { x: number; y: number; z: number; yaw: number; tilt: number; sx: number }[] = [], run = (x0: number, z0: number, x1: number, z1: number, n: number) => {
     const dx = (x1 - x0) / n, dz = (z1 - z0) / n, L = Math.hypot(dx, dz); for (let i = 0; i < n; i++) { const x = x0 + dx * i, z = z0 + dz * i, y = groundY(x, z), rise = groundY(x + dx, z + dz) - y; rails.push({ x, y, z, yaw: Math.atan2(-dz, dx), tilt: Math.atan2(rise, L), sx: L / 3 }); }
   };
-  const l = pen.x - pen.hw, r = pen.x + pen.hw, f = pen.z - pen.hd, b = pen.z + pen.hd; run(l, f, r, f, 5); run(r, f, r, b, 3); run(r, b, l, b, 5); run(l, b, l, f, 3); run(-64, -120, 36, -122, 32); run(30, -34, 62, -38, 10); run(-62, -38, -30, -34, 10); place(fenceG, rails);
+  const l = pen.x - pen.hw, r = pen.x + pen.hw, f = pen.z - pen.hd, b = pen.z + pen.hd; run(l, f, r, f, 5); run(r, f, r, b, 3); run(r, b, l, b, 5); run(l, b, l, f, 3); run(-64, -120, 36, -122, 32); run(30, -34, 62, -38, 10); run(-62, -38, -30, -34, 10); place(fenceG, rails, !mobile);
 
   // the moon: glass domes over the barn and the trees, like the greenhouses in the painting; drawn after the field, so the glass never hides an animal
   const domeAt: [number, number, number][] = [[bx, bz, 15], ...FIELD.cover.map(([x, z, s]): [number, number, number] => [x, z, 5.4 * s])];
@@ -122,7 +122,7 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!, mo
     fragmentShader: 'varying float k; void main(){ float r = length(gl_PointCoord-.5); gl_FragColor = vec4(vec3(1.,.55,.15)*k*smoothstep(.5,.05,r)*1.8, 1.); }' }));
   embers.frustumCulled = false; scene.add(embers);
 
-  const cloudG = new THREE.SphereGeometry(1, 16, 12), cloudM = new THREE.ShaderMaterial({ fog: false, vertexShader: 'varying float h; void main(){ h = normal.y; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying float h; void main(){ gl_FragColor = vec4(mix(vec3(.78,.86,.93), vec3(1.), smoothstep(-.6,.5,h)),1.); }' });
+  const cloudG = new THREE.SphereGeometry(1, 10, 7), cloudM = new THREE.ShaderMaterial({ fog: false, vertexShader: 'varying float h; void main(){ h = normal.y; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying float h; void main(){ gl_FragColor = vec4(mix(vec3(.78,.86,.93), vec3(1.), smoothstep(-.6,.5,h)),1.); }' });
   const puffs: [number, number, number, number][] = []; for (let i = 0; i < 9; i++) { const x = -165 + i * 41, y = 74 + (i * 37) % 30, z = -205 - ((i * 53) % 40), s = 1 + ((i * 7) % 5) * 0.22; for (const [dx, dy, r0] of [[0, 0, 5], [5.4, -0.9, 3.7], [-5.2, -1.1, 3.4], [1.6, 2.1, 3.8], [-9, -1.8, 2], [9.4, -1.7, 2.1]]) puffs.push([x + dx * s, y + dy * s, z, r0 * s]); }
   const clouds = new THREE.InstancedMesh(cloudG, cloudM, puffs.length); puffs.forEach(([x, y, z, s], i) => clouds.setMatrixAt(i, M.compose(P.set(x, y, z), Q.identity(), S.set(s * 1.15, s * 0.72, s)))); clouds.frustumCulled = false; clouds.renderOrder = -1.5; scene.add(clouds);
 
@@ -181,6 +181,6 @@ export async function buildField(scene: THREE.Scene, look: Look = LOOK.farm!, mo
   };
   dress(look);
   const low = () => { void swap(`${ART}${now.backdrop}-low.webp`); };
-  return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna, !!now.city), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; park?.update(t); }, setPanic, setFogWave,
+  return { sun, low, blocked: (p) => blocked(p, !!now.ice, !!now.savanna, !!now.city), thin: grass.thin, get look() { return now; }, update(t) { grass.time.value = t; clouds.position.x = Math.sin(t * 0.01) * 25; flyT.value = t; snowT.value = t; embT.value = t; if (park?.group.visible) park.update(t); }, setPanic, setFogWave,
     async setLook(l) { if (l.backdrop !== now.backdrop && !(await swap(bgUrl(l.backdrop)))) return false; dress(l); return true; } };
 }

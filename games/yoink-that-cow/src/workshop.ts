@@ -31,7 +31,7 @@ export class Workshop {
     stage.addEventListener('pointermove', (e) => { if (e.pointerId !== drag) return; this.spin = (e.clientX - x0) * 0.012; this.turn += this.spin; x0 = e.clientX; });
     for (const n of ['pointerup', 'pointercancel'] as const) stage.addEventListener(n, () => { drag = null; });
   }
-  open(): void { this.isOpen = true; this.cash = this.save.coins; this.tab = 'upgrade'; this.pick = list('upgrade').find((it) => { const p = price(this.save, it); return p !== null && p <= this.save.coins; }) ?? list('upgrade')[0]; $('shop').classList.add('show'); $('hud').style.visibility = 'hidden'; void this.build(); this.draw(); }
+  open(): void { this.isOpen = true; this.cash = this.save.coins; this.tab = 'upgrade'; this.pick = list('upgrade').find((it) => { const p = price(this.save, it); return p !== null && p <= this.save.coins; }) ?? list('upgrade')[0]; $('shop').classList.add('show'); $('hud').style.visibility = 'hidden'; void this.build().then(() => this.show(this.save.gun)); this.draw(); }
   close(): void { this.isOpen = false; $('shop').classList.remove('show'); $('hud').style.visibility = ''; }
   update(dt: number): void {
     this.time += dt; this.kick = Math.max(0, this.kick - dt * 4); this.spin *= Math.exp(-dt * 3); this.turn += dt * ((Math.PI * 2) / 8) * (Math.abs(this.spin) > 0.002 ? 0 : 1); this.piece.rotation.y = this.turn; drip(this.cup, this.time); twinkle(this.time); wobble(this.cup, this.time, 0.2 + this.kick);
@@ -81,7 +81,7 @@ export class Workshop {
   private draw(): void {
     const s = this.save; $('shopCash').textContent = money(this.cash);
     $('tabs').innerHTML = TABS.map(([t, label]) => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${label}</button>`).join('');
-    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); this.draw(); }));
+    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); if (this.tab !== 'gun') void this.show(this.save.gun); else if (READY.includes(this.pick.id as GunId)) void this.show(this.pick.id as GunId); this.dressUp(); this.draw(); }));
     const items = list(this.tab);
     $('items').innerHTML = items.map((it, i) => {
       const ready = it.tab !== 'gun' || READY.includes(it.id), p = price(s, it), on = this.worn(it), mine = it.tab === this.pick.tab && it.id === this.pick.id;

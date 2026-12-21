@@ -113,7 +113,7 @@ export class Animal {
     if (Animal.rule.dodge && clearFountain(this.pos)) this.goal.copy(this.pos);
     if (fromSide) { this.pos.x = (Math.random() < 0.5 ? -1 : 1) * (half + rnd(22, 34)); this.wait = 0; }
   }
-  remove(): void { Animal.made.splice(Animal.made.indexOf(this), 1); this.scene.remove(this.rig.root); if (this.mud) this.scene.remove(this.mud); }
+  remove(): void { const i = Animal.made.indexOf(this); if (i >= 0) Animal.made.splice(i, 1); this.rig.dispose(); this.scene.remove(this.rig.root); if (this.mud) this.scene.remove(this.mud); }
   /** Round targets in the world, for aiming. */
   spheres(): { c: THREE.Vector3; r: number; part: 'body' | 'head' }[] {
     const y = groundY(this.pos.x, this.pos.z) + this.hop - this.sink * this.rig.mid * 1.35, s = Math.sin(this.yaw), c = Math.cos(this.yaw); return this.spec.hits.map(([h, z, r, part]) => ({ c: new THREE.Vector3(this.pos.x + s * z, y + h, this.pos.z + c * z), r, part }));

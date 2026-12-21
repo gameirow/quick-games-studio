@@ -45,6 +45,9 @@ export class Game {
   restart(): void {
     Animal.rule = RULE[this.place]; Animal.helmets(this.place === 'moon'); Animal.glows(this.place === 'night' || this.place === 'swamp'); this.torch.setOn(this.place === 'night'); setPlace(this.place); this.p.land.setFogWave(0);
     const { gun, hud } = this.p; for (const a of [...this.field, ...this.guests.map((g) => g.a)]) this.rest(a); this.field.length = this.guests.length = this.coming.length = 0; this.hooked = null; gun.out = gun.taut = false; this.p.aim.setTouchZoom(false); this.set('aim');
+    // Prune spare animals from other places so hidden skeletons & GPU bone textures never accumulate across biomes
+    const here = new Set(kinds(this.place));
+    for (let i = this.spare.length - 1; i >= 0; i--) if (!here.has(this.spare[i].kind)) { this.spare[i].remove(); this.spare.splice(i, 1); }
     this.unGold(); this.fx = effects(this.save); this.pickups = new Pickups(Math.random, { goldBonus: this.fx.goldBonus, lifeBonus: this.fx.powerSec, coinMult: this.fx.coinMult }); this.p.picks.clear(); Animal.stare = 0; void this.p.gun.setDesign(this.save.gun).then(() => this.p.gun.setHead(this.save.head)); setGun(this.save.gun); this.p.gun.setHead(this.save.head); this.p.gun.setRope(this.save.rope === 'own' ? GUNS[this.save.gun].rope : this.save.rope); this.rules = new Round(Math.random, CLOCK.start + this.fx.start, RULE[this.place].want); this.shots = this.stink = this.slime = this.snow = this.poop = this.boo = this.over = this.freeze = this.quakeLeft = this.powersHit = 0; this.eventIn = 7; this.second = 99; this.born = this.time; this.fill(true); hud.hideResults(); hud.cash(0); hud.streak(0); hud.board(this.rules.order, true); this.onRestart();
   }
   private set(m: Mode): void { this.mode = m; this.t = 0; }

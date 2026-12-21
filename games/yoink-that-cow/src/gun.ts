@@ -109,7 +109,12 @@ export class Gun {
     for (let i = 0; i <= SEG; i++) {
       const u = i / SEG, w = Math.sin(Math.PI * u) * this.slack; p.lerpVectors(a, b, u); p.y += Math.sin(u * 16 - time * 30) * w * Math.min(1.1, len * 0.02) - w * len * 0.015; p.x += Math.cos(u * 13 - time * 26) * w * Math.min(1, len * 0.018); if (this.taut) p.y += Math.sin(time * 90 + u * 9) * Math.sin(Math.PI * u) * 0.03;
       // the width never drops below a sliver of the screen; the pattern repeats every few widths, so it keeps its shape however far
-      const h = Math.max(0.013 * z, p.distanceTo(EYE) * thin) * size.wide; if (i) along += this.mid.set(this.pos[i * 6 - 6] + this.pos[i * 6 - 3], this.pos[i * 6 - 5] + this.pos[i * 6 - 2], this.pos[i * 6 - 4] + this.pos[i * 6 - 1]).multiplyScalar(0.5).distanceTo(p) / (2 * h * size.tile); this.uvs.set([along, 1, along, 0], i * 4); this.pos.set([p.x + side.x * h, p.y + side.y * h, p.z + side.z * h, p.x - side.x * h, p.y - side.y * h, p.z - side.z * h], i * 6);
+      const h = Math.max(0.013 * z, p.distanceTo(EYE) * thin) * size.wide;
+      if (i) along += this.mid.set(this.pos[i * 6 - 6] + this.pos[i * 6 - 3], this.pos[i * 6 - 5] + this.pos[i * 6 - 2], this.pos[i * 6 - 4] + this.pos[i * 6 - 1]).multiplyScalar(0.5).distanceTo(p) / (2 * h * size.tile);
+      const u4 = i * 4, p6 = i * 6;
+      this.uvs[u4] = along; this.uvs[u4 + 1] = 1; this.uvs[u4 + 2] = along; this.uvs[u4 + 3] = 0;
+      this.pos[p6] = p.x + side.x * h; this.pos[p6 + 1] = p.y + side.y * h; this.pos[p6 + 2] = p.z + side.z * h;
+      this.pos[p6 + 3] = p.x - side.x * h; this.pos[p6 + 4] = p.y - side.y * h; this.pos[p6 + 5] = p.z - side.z * h;
     }
     this.rope.geometry.getAttribute('position').needsUpdate = true; this.rope.geometry.getAttribute('uv').needsUpdate = true;
   }

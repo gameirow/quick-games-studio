@@ -60,7 +60,7 @@ export class PickupsView {
       else { tilt = Math.sin(time * 37) * 0.02; if (this.spark) this.spark.scale.setScalar(1.4 + Math.random() * 1.2); }
       o.position.copy(q.at); o.rotation.set(0, yaw, tilt, 'YXZ'); o.scale.setScalar(size);
     }
-    this.coins.count = n; this.coins.instanceMatrix.needsUpdate = true;
+    const prev = this.coins.count; this.coins.count = n; if (n > 0 || prev > 0) this.coins.instanceMatrix.needsUpdate = true;
   }
   /** What the plunger meets between a0 and a1 metres along its flight, nearest first. */
   hits(dir: THREE.Vector3, a0: number, a1: number, soft: number, more: number, coinReach = 1): Hit[] {

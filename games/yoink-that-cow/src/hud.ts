@@ -165,5 +165,5 @@ export class Hud {
     this.runs = this.runs.filter((c) => { const u = Math.min(1, Math.max(0, now - c.t0) / c.ms); c.el.textContent = money(Math.round(c.from + (c.to - c.from) * (1 - (1 - u) ** 3))); return u < 1; });
     this.raf = this.counting ? requestAnimationFrame(this.loop) : 0;
   };
-  hideResults(): void { cancelAnimationFrame(this.raf); this.plan = []; this.runs = []; $('over').classList.remove('show'); }
+  hideResults(): void { cancelAnimationFrame(this.raf); this.plan = []; this.runs = []; $('over').classList.remove('show'); $('hud').querySelectorAll('.float').forEach((el) => el.remove()); }
 }
