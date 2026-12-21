@@ -46,6 +46,6 @@
 #placeRow .dino,#pauseSheet #pauseMaps .dino{background:linear-gradient(#58b84c,#2f7e2a);box-shadow:0 .15em 0 #1b4d18;text-shadow:0 .07em 0 #1b4d18}
 #placeRow .city,#pauseSheet #pauseMaps .city{background:linear-gradient(#e07058,#b44632);box-shadow:0 .15em 0 #6b2418;text-shadow:0 .07em 0 #6b2418}
 #placeRow .swamp,#pauseSheet #pauseMaps .swamp{background:linear-gradient(#7e5ca8,#4d3272);box-shadow:0 .15em 0 #281840;text-shadow:0 .07em 0 #281840}
-#placeRow .here,#pauseSheet #pauseMaps .here{opacity:1;outline:.14em solid #fff;outline-offset:.08em}#placeRow .locked,#pauseSheet #pauseMaps .locked{filter:grayscale(.85) brightness(.8)}#placeRow button:disabled,#pauseSheet #pauseMaps button:disabled{cursor:wait}#placeRow button:active,#pauseSheet #pauseMaps button:active{transform:translateY(.1em)}
+#placeRow .here,#pauseSheet #pauseMaps .here{opacity:1;outline:.14em solid #fff;outline-offset:.08em}#placeRow .locked,#pauseSheet #pauseMaps .locked{opacity:.58;filter:grayscale(.75) brightness(.88)}#pauseSheet #pauseMaps .locked::after{content:'🔒';position:absolute;top:-.32em;right:-.22em;font-size:.62em;filter:none}#placeRow button:disabled,#pauseSheet #pauseMaps button:disabled{cursor:wait}#placeRow button:active,#pauseSheet #pauseMaps button:active{transform:translateY(.1em)}
 #placeRow .dot::after,#pauseSheet #pauseMaps .dot::after{content:'';position:absolute;top:-.25em;right:-.25em;width:.7em;height:.7em;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 .12em #fff}
-#placeNote{margin-top:.4em;font-size:.76em;text-align:center;color:#8a5528}#placeNote:empty{display:none}
+#placeNote,#pauseNote{margin-top:.45em;font-size:.74em;text-align:center;color:#8a5528}#placeNote:empty,#pauseNote:empty{display:none}

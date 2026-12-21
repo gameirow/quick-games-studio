@@ -11,8 +11,10 @@ import { store } from './rules/save.ts';
 export function placePicker(game: Game, land: Field, hud: Hud, need: (k: Kind[]) => Promise<void>): { go(id: PlaceId): Promise<boolean> } {
   const s = game.save; let busy = '', news = '', fail = '', why = '', teaser = '';
   const show = () => {
-    const chips = picks(s.place, s.caught, s.best).filter((p) => !p.locked).map((p) => ({ ...p, label: `${ICON[p.id]} ${SHORT[p.id]}` }));
-    hud.placeChips(chips.length > 1 ? chips : [], busy, fail || why || news || teaser, null); hud.pauseMaps(chips, busy);
+    const all = picks(s.place, s.caught, s.best).map((p) => ({ ...p, label: `${ICON[p.id]} ${SHORT[p.id]}`, tip: p.locked ? lockNote(p.id, s.caught) : '' }));
+    const open = all.filter((p) => !p.locked);
+    hud.placeChips(open.length > 1 ? open : [], busy, fail || why || news || teaser, null);
+    hud.pauseMaps(all, busy, fail || why);
   };
   const go = async (id: PlaceId): Promise<boolean> => {
     if (busy || !isOpen(id, s.caught)) return false; busy = id; fail = why = ''; show();

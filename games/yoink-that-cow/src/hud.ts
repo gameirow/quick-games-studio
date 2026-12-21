@@ -89,12 +89,13 @@ export class Hud {
     if (this.shown.placeProg !== progHtml) { $('placeProg').innerHTML = this.shown.placeProg = progHtml; $('placeProg').style.display = progHtml ? 'block' : 'none'; }
     this.fit();
   }
-  /** The pause menu's map row: open places only, the current one ringed. */
-  pauseMaps(chips: { id: string; label: string; here: boolean; locked: boolean }[], busy: string): void {
-    const html = chips.map((c) => `<button data-id="${c.id}" class="${c.id}${c.here ? ' here' : ''}${c.locked ? ' locked' : ''}"${busy || c.locked ? ' disabled' : ''}>${busy === c.id ? 'Loading…' : c.label}</button>`).join('');
+  /** The pause menu's map row: all built places, open ones active and locked ones dimmed (tapping shows unlock count). */
+  pauseMaps(chips: { id: string; label: string; here: boolean; locked: boolean; tip?: string }[], busy: string, note = ''): void {
+    const html = chips.map((c) => `<button data-id="${c.id}" class="${c.id}${c.here ? ' here' : ''}${c.locked ? ' locked' : ''}"${busy ? ' disabled' : ''}${c.tip ? ` title="${c.tip}"` : ''}>${busy === c.id ? 'Loading…' : c.label}</button>`).join('');
     if (this.shown.pauseMaps !== html) $('pauseMaps').innerHTML = this.shown.pauseMaps = html;
+    this.text('pauseNote', note);
   }
-  nudgePlace(): void { $('placeNote').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 250 }); }
+  nudgePlace(): void { for (const id of ['placeNote', 'pauseNote']) $(id).animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 220 }); }
   cash(n: number): void { this.text('cash', money(n)); }
   streak(n: number): void {
     const el = $('streak');

@@ -2,7 +2,7 @@
 
 Updated 2026-12-20. The reviewer judges the first few minutes (Yeet & Upgrade was rejected for "overall quality" on 2026-12-17), so this game was checked as a new player first.
 
-- **Upload build:** fresh build ready in `crazygames-upload/game-files-v4/` (71 files, 12.18 MB raw; 4.85 MB cold initial load; rebuilt from `npm run package` -> `yoink-that-cow-crazygames.zip`, 7.57 MB, CrazyGames SDK v3 injected, Cloud Save, `muteAudio`, `gameplayStart`/`gameplayStop`, and `happytime` wired, ads off). Upload the loose files from `game-files-v4/` to the portal.
+- **Upload build:** fresh build ready in `crazygames-upload/game-files-v5/` (71 files, 12.18 MB raw; 4.85 MB cold initial load; rebuilt from `npm run package` -> `yoink-that-cow-crazygames.zip`, 7.57 MB, CrazyGames SDK v3 injected, Cloud Save, `muteAudio`, `gameplayStart`/`gameplayStop`, and `happytime` wired, ads off). Upload the loose files from `game-files-v5/` to the portal.
 - **Title:** Yoink That Cow!
 - **Short pitch:** Fire a plunger at runaway animals and yoink them into your pen before the clock runs out!
 - **Description:**
