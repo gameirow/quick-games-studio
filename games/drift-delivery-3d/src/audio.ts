@@ -168,6 +168,7 @@ export class DriftAudio {
   private readonly lastVariant = new Map<string, number>();
   private loadingStarted = false;
   private musicStarted = false;
+  private wantsUnlock = false;
   private pedReactCooldown = 0;
   private smashFunCooldown = 0;
   private lastCoinAt = -1;
@@ -217,8 +218,11 @@ export class DriftAudio {
   }
 
   public unlockAndStartMusic(): void {
+    this.wantsUnlock = true;
     audioJuice.unlock();
     this.resumeIfNeeded();
+    const graph = audioJuice.getGraph();
+    if (!graph) return; // Still muted (e.g. CrazyGames booted with muteAudio=true); will start as soon as unmuted.
     if (!this.musicStarted) {
       this.musicStarted = true;
       audioJuice.setCustomMusic(this.musicCtrl.music);
@@ -387,7 +391,12 @@ export class DriftAudio {
 
   public setMuted(muted: boolean): void {
     audioJuice.setMuted(muted);
-    if (muted) this.silenceVehicle();
+    if (muted) {
+      this.silenceVehicle();
+    } else if (this.wantsUnlock) {
+      this.unlockAndStartMusic();
+      if (!this.engineSampleActive) this.tryStartEngineLoops();
+    }
   }
 
   public setMusicMuted(muted: boolean): void {

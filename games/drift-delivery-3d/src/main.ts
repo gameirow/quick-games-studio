@@ -1422,6 +1422,7 @@ void portalSdk
       if (mode === 'playing') {
         pausedBySdk = true;
         mode = 'paused';
+        portalSdk.gameplayStop();
       }
     },
     onResume: () => {
@@ -1430,6 +1431,7 @@ void portalSdk
       if (mode === 'paused' && pausedBySdk) {
         pausedBySdk = false;
         mode = 'playing';
+        portalSdk.gameplayStart();
       }
     },
     onMute: (m) => {
