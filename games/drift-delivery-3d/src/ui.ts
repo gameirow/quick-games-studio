@@ -424,7 +424,7 @@ export class GameUI {
         </div>
         <div class="touch-right">
           <button class="touch-nitro" id="t-nitro" aria-label="Nitro Boost">⚡ NITRO</button>
-          <button class="touch-brake" id="t-brake">BRAKE</button>
+          <button class="touch-brake" id="t-brake" aria-label="Brake">BRAKE</button>
           <button class="touch-drift primary" id="t-drift" aria-label="Drift">DRIFT</button>
         </div>
       </div>
@@ -961,7 +961,9 @@ export class GameUI {
 
   public refreshTouchVisibility(): void {
     const hudVisible = !this.root.querySelector('#hud-top')!.classList.contains('hidden');
-    this.touchWrap.classList.toggle('show', hudVisible && isTouchDevice());
+    const showTouch = hudVisible && isTouchDevice();
+    this.touchWrap.classList.toggle('show', showTouch);
+    this.root.classList.toggle('has-touch', showTouch);
   }
 
   private setHudVisible(v: boolean): void {
@@ -971,6 +973,7 @@ export class GameUI {
     }
     if (!v) {
       this.touchWrap.classList.remove('show');
+      this.root.classList.remove('has-touch');
       this.cashoutBtnEl.classList.add('hidden');
       this.setTutorialCue(null);
     }

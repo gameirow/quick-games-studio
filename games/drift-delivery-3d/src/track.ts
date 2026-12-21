@@ -435,7 +435,8 @@ export class TrackWorld {
     const capMat = new THREE.MeshBasicMaterial({ color: theme.skyCapColor, fog: false, depthWrite: false });
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.rotation.x = Math.PI / 2;
-    cap.position.y = 196;
+    cap.position.y = 114;
+    cap.renderOrder = -10;
     this.skyCylinder.add(cap);
     this.disposables.push(capGeo, capMat);
     if (lowDetail) this.skyCylinder.scale.setScalar(0.68);

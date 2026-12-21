@@ -158,18 +158,18 @@ export const DISTRICT_THEMES: Record<DistrictId, DistrictTheme> = {
 const courseThemes: Partial<Record<number, DistrictTheme>> = {
   6: { ...DISTRICT_THEMES.odaiba, badge: 'GRAND PRIX · RACE DAY', weatherLabel: 'Race Day', roadTint: 0xd1ced8 },
   7: { ...DISTRICT_THEMES.akihabara, badge: 'HARAJUKU · CANDY LIGHTS', weatherLabel: 'Pink Dusk',
-    weather: 'sakura', skyTint: 0xffa6e8, fogColor: 0xd880bb, sunColor: 0xffc1ed, hemiSky: 0xffdafb, roadTint: 0xd9bfeb },
+    weather: 'sakura', skyColor: 0xd880bb, skyCapColor: 0xb66da8, skyTint: 0xffa6e8, fogColor: 0xd880bb, sunColor: 0xffc1ed, hemiSky: 0xffdafb, roadTint: 0xd9bfeb },
   8: { ...DISTRICT_THEMES.odaiba, badge: 'YOKOHAMA · CONTAINER PORT', weatherLabel: 'Harbor Dawn',
     sunColor: 0xffcf90, fogColor: 0xf3c599, roadTint: 0xffe5c9, sidewalkColor: 0x918f89, waterTint: 0x5495ab },
   9: { ...DISTRICT_THEMES.kyoto, badge: 'HAKONE · FOREST PASS', weatherLabel: 'Mountain Mist',
-    skyCapColor: 0x5caea9, weather: 'sunny', fogColor: 0xb3dcd2, fogNear: 50, fogFar: 170, sunColor: 0xfffada, hemiSky: 0xc4fcff,
+    skyColor: 0xb3dcd2, skyCapColor: 0x5caea9, weather: 'sunny', fogColor: 0xb3dcd2, fogNear: 50, fogFar: 170, sunColor: 0xfffada, hemiSky: 0xc4fcff,
     hemiGround: 0x385649, rimColor: 0xa3fff1, roadTint: 0xacbdbd, waterTint: 0x49bbaa, sidewalkColor: 0x718e82 },
   10: { ...DISTRICT_THEMES.shibuya, badge: 'GINZA · EXPRESSWAY', weatherLabel: 'Electric Blue',
     fogColor: 0x16336a, skyTint: 0x2756a1, roadTint: 0x81aede, rimColor: 0x00ffff },
   11: { ...DISTRICT_THEMES.tokyo, badge: 'KAMAKURA · OCEAN CLIFFS', weatherLabel: 'Coastal Sunset',
     weather: 'sunny', fogColor: 0xffab86, waterTint: 0x80b6e2, sunColor: 0xff9c5a },
   12: { ...DISTRICT_THEMES.kyoto, badge: 'MT. FUJI · WINTER SUMMIT', weatherLabel: 'Snowfall',
-    skyCapColor: 0x579ae7, weather: 'snow', fogColor: 0xc5e3ff, fogNear: 105, fogFar: 300, sunColor: 0xfff6ef, hemiSky: 0xe0f4ff,
+    skyColor: 0xc5e3ff, skyCapColor: 0x579ae7, weather: 'snow', fogColor: 0xc5e3ff, fogNear: 105, fogFar: 300, sunColor: 0xfff6ef, hemiSky: 0xe0f4ff,
     hemiGround: 0x7292c3, rimColor: 0xbadfff, roadTint: 0xc1dafa, waterTint: 0xb3deff, sidewalkColor: 0xe2f3ff },
 };
 

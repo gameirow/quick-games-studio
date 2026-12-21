@@ -706,6 +706,8 @@ html, body {
   pointer-events: auto;
   width: 104px;
   height: 44px;
+  border-radius: 12px !important;
+  background: rgba(255, 110, 68, 0.16) !important;
   border-color: #ff8964 !important;
   color: #ffb194 !important;
   font-size: 13px !important;
@@ -2679,6 +2681,13 @@ html, body {
   }
   .arc-side { width: 80px; height: 118px; }
   .hud-bottom-left { bottom: calc(var(--sb) + 12px); }
+  #ui.has-touch .hud-bottom-left { bottom: calc(var(--sb) + 76px); }
+  #ui.has-touch .speedo { width: 82px; height: 82px; }
+  #ui.has-touch .speedo-readout { top: 45px; }
+  #ui.has-touch .speed-val { font-size: 15px; }
+  .touch-right { gap: 6px; }
+  .touch-nitro, .touch-brake { height: 36px; font-size: 12px !important; }
+  .touch-drift { height: 54px; }
   .speedo { width: 96px; height: 96px; }
   .speedo-readout { top: 53px; }
   .speed-val { font-size: 17px; }
@@ -2763,22 +2772,25 @@ html, body {
   .corner-warn {
     top: calc(var(--st) + 104px);
   }
+  .touch-right { gap: 6px; }
+  .touch-nitro, .touch-brake { height: 40px; }
+  .touch-drift { height: 60px; }
   .hud-minimap {
     top: auto;
-    bottom: calc(var(--sb) + 150px);
+    bottom: calc(var(--sb) + 166px);
     right: var(--sr);
     transform: scale(0.74);
     transform-origin: bottom right;
   }
   .hud-bottom-left {
-    bottom: calc(var(--sb) + 150px);
+    bottom: calc(var(--sb) + 166px);
     left: var(--sl);
   }
   .speedo { width: 84px; height: 84px; }
   .speedo-readout { top: 47px; }
   .speed-val { font-size: 16px; }
   .arc-hud {
-    bottom: calc(var(--sb) + 244px);
+    bottom: calc(var(--sb) + 258px);
     width: min(350px, 92vw);
     height: 112px;
   }

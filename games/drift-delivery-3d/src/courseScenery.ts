@@ -119,15 +119,15 @@ export function buildCourseScenery(track: TrackWorld, order: OrderDef, low: bool
       }
     }
     if (!snow) {
-      // Open-sided galleries keep the exit and the next turn visible.
+      // Open-sided galleries keep the exit and the next turn visible (extra headroom for portrait chase cam).
       for (const f of [0.15, 0.74]) {
         for (let m=0; m<66; m+=5) {
           anchor(length*f+m);
           const span = half+3;
-          box(steel,0,10,0,span*2+1,0.85,8);
-          box(0x79908b,span,4.8,0,1,10,7);
-          box(0x61777c,-span,4.8,0,1,10,0.85);
-          box(0xffedb0,0,9.49,0,9,0.2,0.5);
+          box(steel,0,11.4,0,span*2+1,0.85,8);
+          box(0x79908b,span,5.5,0,1,11.4,7);
+          box(0x61777c,-span,5.5,0,1,11.4,0.85);
+          box(0xffedb0,0,10.89,0,9,0.2,0.5);
         }
       }
       for (const f of [0.034,0.265,0.462,0.814,0.96]) {
