@@ -368,10 +368,16 @@ if (isBrowser) {
 }
 /** Silence everything, for an ad or the portal's mute setting. */
 export function mute(on: boolean) { muted = on; if (master && ctx) master.gain.setTargetAtTime(on ? 0 : 0.8, ctx.currentTime, 0.02); }
+/** Suspends WebAudio when the browser tab/app is hidden so active SFX stop immediately. */
+export function suspend(on: boolean) {
+  if (!ctx) return;
+  if (on) { if (ctx.state === 'running') void ctx.suspend().catch(() => {}); }
+  else if (ctx.state === 'suspended') { void ctx.resume().catch(() => {}); }
+}
 /** Player's own sound-effects toggle (separate from music and portal mute). */
 export function setSfx(on: boolean) { sfxOn = on; }
 export function play(name: string, rate = 1, vol = 1) {
-  if (!sfxOn || !ctx || !out) return;
+  if (!sfxOn || muted || !ctx || !out) return;
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   if (name === 'thoomp') { const t = GUN_TAKES[gun]?.thoomp; if (t) name = t; }
   const buf = bufs[name] ?? bakeOne(name); if (!buf) return;
@@ -389,7 +395,7 @@ export function vary(name: string, rate = 1, vol = 1) {
 
 /** A note at an exact time and pitch, with no random wobble. */
 function note(name: string, at: number, semis = 0, vol = 1, isMusic = false) {
-  if ((!isMusic && !sfxOn) || !ctx || !out) return;
+  if ((!isMusic && !sfxOn) || muted || !ctx || !out) return;
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   const buf = bufs[name] ?? bakeOne(name); if (!buf) return;
   if (heard.push(name) > 4000) heard.splice(0, 1000); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = 2 ** (semis / 12); g.gain.value = vol; s.connect(g).connect(out); s.start(Math.max(at, ctx.currentTime));
@@ -414,7 +420,7 @@ export function setPlace(id: PlaceId): void { musicPlace = id; }
 /** Soft, slow tune between rounds (before the first shot, results card, workshop, pause): the place's own instrument, no drums. */
 let calmNext = 0, calmStep = 0; const CALM_ROOTS = [0, -3, 5, 7], CALM = [0, 4, 7, 12, 7, 4, 9, 7];
 export function ambience(on: boolean) {
-  if (!ctx || ctx.state !== 'running') return; if (!on) { calmNext = 0; return; } if (calmNext < ctx.currentTime) calmNext = ctx.currentTime + 0.05;
+  if (!ctx || ctx.state !== 'running' || muted) { if (!on || muted) calmNext = 0; return; } if (!on) { calmNext = 0; return; } if (calmNext < ctx.currentTime) calmNext = ctx.currentTime + 0.05;
   const p = musicPlace, night = p === 'night' || p === 'swamp';
   const lead = p === 'moon' ? 'theremin' : p === 'bay' ? 'iceBell' : p === 'savanna' || p === 'dino' ? 'marimba' : p === 'swamp' ? 'organ' : 'pluck';
   const shift = night ? -12 : 0, vol = night ? 0.22 : 0.3, eighth = 60 / 76 / 2;
@@ -428,7 +434,7 @@ export function ambience(on: boolean) {
   }
 }
 export function music(on: boolean, timeLeft: number) {
-  if (!ctx || ctx.state !== 'running') return; if (!on) { next = 0; return; } if (next < ctx.currentTime) { next = ctx.currentTime + 0.03; }
+  if (!ctx || ctx.state !== 'running' || muted) { if (!on || muted) next = 0; return; } if (!on) { next = 0; return; } if (next < ctx.currentTime) { next = ctx.currentTime + 0.03; }
   const rush = Math.max(0, Math.min(1, (30 - timeLeft) / 30)), last = timeLeft < 10, p = musicPlace;
   const night = p === 'night', moon = p === 'moon', bay = p === 'bay', sav = p === 'savanna', dino = p === 'dino', city = p === 'city', swamp = p === 'swamp';
   const baseBpm = night ? 104 : swamp ? 98 : moon ? 110 : bay ? 114 : city ? 124 : sav ? 122 : dino ? 116 : 118;

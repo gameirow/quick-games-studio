@@ -1,3 +1,4 @@
+import { portalSdk } from '../../../shared/portalSdk.ts';
 import type { Field } from './field.ts';
 import type { Hud } from './hud.ts';
 import { lookOf } from './look.ts';
@@ -19,8 +20,9 @@ export function placePicker(game: Game, land: Field, hud: Hud, need: (k: Kind[])
     if (!ok) { fail = `Couldn't load ${NAME[id]}. Try again in a moment.`; show(); return false; }
     s.place = id; store(s); news = teaser = ''; game.restart(); show(); return true;
   };
-  game.onFinish = (before) => {
+  game.onFinish = (before, celebrate = false) => {
     const n = opened(before, s.caught), next = before > 0 && !n.length ? picks(s.place, s.caught, s.best).find((p) => p.locked) : undefined;
+    if (celebrate || n.length) portalSdk.happyTime();
     news = n.length ? `${ICON[n[n.length - 1]]} ${NAME[n[n.length - 1]]} is open!` : '';
     teaser = next ? `Next: ${ICON[next.id]} ${NAME[next.id]} (${s.caught}/${OPEN[next.id]})` : '';
     fail = why = ''; show();

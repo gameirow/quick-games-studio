@@ -12,9 +12,11 @@ export class Aim {
   constructor(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, wake: () => void) {
     this.camera = camera;
     canvas.addEventListener('pointerdown', (e) => {
-      wake(); if (this.id !== null || e.button !== 0) return; // only the first finger counts
+      wake(); if (e.button !== 0) return;
       const mouse = e.pointerType === 'mouse'; if (this.touch === mouse) { this.touch = !mouse; this.toYaw = this.yaw; this.toPitch = this.pitch; if (mouse) this.touchZoomed = false; }
-      if (mouse) this.point(e); if (this.pull()) return;
+      if (mouse) this.point(e);
+      if (this.pull()) return; // yoink always responds immediately, even if another finger brushes the screen
+      if (this.id !== null) return; // only one finger pans/aims at a time
       this.id = e.pointerId; this.held = this.dragged = 0; this.last = { x: e.clientX, y: e.clientY }; this.sync(); try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
     });
     canvas.addEventListener('pointermove', (e) => {

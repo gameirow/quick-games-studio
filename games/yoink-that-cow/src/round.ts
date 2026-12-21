@@ -36,10 +36,10 @@ export class Game {
   private spare: Animal[] = []; private coming: { kind: Kind; t: number }[] = []; private hooked: Animal | null = null; private t = 0; private time = 0; private freeze = 0; private shake = 0; private stink = 0; private slime = 0; private snow = 0; private poop = 0; private boo = 0; /** When this round was set up, for the swamp's fog banks. */ private born = 0; private over = 0; private beat = 0; private second = 99; private eventIn = 8; private quakeLeft = 0; private powersHit = 0;
   private dir = new THREE.Vector3(); private from = new THREE.Vector3(); private flown = 0; private missed = false; private p: Parts; private torch: NightTorch;
   constructor(p: Parts) {
-    this.p = p; p.picks.blocked = p.land.blocked; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat) return; e.preventDefault(); if (this.p.hud.counting) this.p.hud.skip(); else this.again(); }); this.restart(); // Space: finish the sums first, then play again
+    this.p = p; p.picks.blocked = p.land.blocked; this.torch = new NightTorch(p.scene); Animal.herd = this.field; p.aim.onFire((ray) => this.fire(ray)); p.aim.onPull(() => this.pull()); p.hud.onAgain = () => this.again(); p.hud.onShop = () => { if (this.rules.state === 'over') { this.p.hud.hideResults(); this.onShop(); } }; p.hud.onBeat = card; this.restart();
   }
   /** The results card's Workshop button. */ onShop: () => void = () => {};
-  /** A round was banked; caught is what the save held before it. */ onFinish: (caughtBefore: number) => void = () => {};
+  /** A round was banked; caught is what the save held before it, celebrate is true on a new record or 3 stars. */ onFinish: (caughtBefore: number, celebrate?: boolean) => void = () => {};
   again(): void { if (this.rules.state === 'over' && this.over > 0.5) this.restart(); }
   private get place(): PlaceId { return this.save.place as PlaceId; }
   restart(): void {
@@ -186,7 +186,7 @@ export class Game {
       chores: this.save.chores, completed: ch.completed, chorePrize: ch.rewardCoins,
       choreMult: choreMultiplier(this.save.choresDone), shopReady: canAffordAny(this.save), first: before === 0,
     });
-    this.onFinish(before);
+    this.onFinish(before, b.record || t.stars === 3);
   }
 
   // ---------------------------------------------------------------- frame
