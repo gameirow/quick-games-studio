@@ -1780,7 +1780,11 @@ function animate(now: number): void {
     const truckHalfW = Math.max(70, truckH * 0.36);
     ui.setPlayerScreenRect({ left: truckBase.x - truckHalfW, right: truckBase.x + truckHalfW, top: truckTop.y - 24, bottom: truckBase.y + 30 });
 
-    const targetFov = (clipMode ? 62 : 56) + (physics.isUsingNitro ? 12 : physics.boostTimer > 0 ? 9 : physics.isDrifting ? 3.5 : 0);
+    const portraitFactor = clipMode ? 0 : THREE.MathUtils.clamp((1 - camera.aspect) / 0.55, 0, 1);
+    const targetFov =
+      (clipMode ? 62 : 56) +
+      portraitFactor * 16 +
+      (physics.isUsingNitro ? 12 : physics.boostTimer > 0 ? 9 : physics.isDrifting ? 3.5 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, rawDt * 6));
     camera.updateProjectionMatrix();
 
@@ -1795,8 +1799,8 @@ function animate(now: number): void {
       ? THREE.MathUtils.smoothstep(physics.trackS, jump.lip - 60, jump.lip - 12) *
         (1 - THREE.MathUtils.smoothstep(physics.trackS, jump.lip + 4, jump.landing + 28))
       : 0;
-    const back = (clipMode ? 9.2 : 11.8) + roofLift * 1.4 + jumpView * 4;
-    const up = (clipMode ? 4.8 : 6.0) + roofLift + jumpView * 5;
+    const back = (clipMode ? 9.2 : 11.8) + portraitFactor * 2.4 + roofLift * 1.4 + jumpView * 4;
+    const up = (clipMode ? 4.8 : 6.0) + portraitFactor * 1.4 + roofLift + jumpView * 5;
     const lookDistance = 14 - jumpView * 6;
     const lookLeadX = (ahead1.pos.x - physics.x) * 0.08;
     const lookLeadZ = (ahead1.pos.z - physics.z) * 0.08;
@@ -1868,7 +1872,8 @@ function animate(now: number): void {
         desiredCamPos.set(physics.x + Math.sin(orbit) * 7.8, physics.y + 2.8, physics.z + Math.cos(orbit) * 7.8);
         desiredCamLook.set(physics.x, physics.y + 1.4, physics.z);
       }
-      const targetFov = demoIn.nitro ? 66 : physics.isDrifting ? 60 : 56;
+      const portraitFactor = clipMode ? 0 : THREE.MathUtils.clamp((1 - camera.aspect) / 0.55, 0, 1);
+      const targetFov = (demoIn.nitro ? 66 : physics.isDrifting ? 60 : 56) + portraitFactor * 14;
       camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, rawDt * 6));
       camera.updateProjectionMatrix();
       camPos.lerp(desiredCamPos, Math.min(1, rawDt * 7));
@@ -1932,11 +1937,12 @@ function animate(now: number): void {
       menuMusic: true,
       dt: rawDt,
     });
-    camera.fov = THREE.MathUtils.lerp(camera.fov, clipMode ? 62 : 56, Math.min(1, rawDt * 6));
+    const portraitFactor = clipMode ? 0 : THREE.MathUtils.clamp((1 - camera.aspect) / 0.55, 0, 1);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, (clipMode ? 62 : 56) + portraitFactor * 12, Math.min(1, rawDt * 6));
     camera.updateProjectionMatrix();
     const orbitAngle = physics.heading + Math.PI + Math.sin(elapsed * 0.46) * 0.72;
     const roofLift = Math.max(0, getVehicleDef().cargoAnchorY - 1.0) * 0.75;
-    const dist = 8.8 + roofLift * 2.2;
+    const dist = 8.8 + portraitFactor * 2.4 + roofLift * 2.2;
     camera.position.set(
       physics.x + Math.sin(orbitAngle) * dist,
       physics.y + 3.6 + roofLift * 1.1,

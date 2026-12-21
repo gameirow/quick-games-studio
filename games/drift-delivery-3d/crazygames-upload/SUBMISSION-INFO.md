@@ -27,7 +27,7 @@ Covers and videos are rebuilt from the game: covers by hand from the art in `../
   - Brake: S or ↓
   - Pause: Esc or P
   - Touch: on-screen buttons
-- **Orientation:** Landscape
+- **Orientation:** Both (Landscape and Portrait)
 - **Devices:** Desktop and mobile
 - **Progress Save:** Yes, with the CrazyGames SDK Data Module
 - **Tags:** Driving, Drift, Racing, 3D, Delivery, Arcade, Upgrade
