@@ -27,18 +27,18 @@ export class Workshop {
     $('shopPlay').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onPlay(); });
     $('buy').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.press(); });
     let drag: number | null = null, x0 = 0; const stage = $('stage');
-    stage.addEventListener('pointerdown', (e) => { drag = e.pointerId; x0 = e.clientX; stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointerdown', (e) => { drag = e.pointerId; x0 = e.clientX; try { stage.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
     stage.addEventListener('pointermove', (e) => { if (e.pointerId !== drag) return; this.spin = (e.clientX - x0) * 0.012; this.turn += this.spin; x0 = e.clientX; });
-    for (const n of ['pointerup', 'pointercancel'] as const) stage.addEventListener(n, () => { drag = null; });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stage.addEventListener(n, (e) => { if (e.pointerId === drag) drag = null; });
   }
   open(): void { this.isOpen = true; this.turn = -0.95; this.spin = 0; this.cash = this.save.coins; this.tab = 'upgrade'; this.pick = list('upgrade').find((it) => { const p = price(this.save, it); return p !== null && p <= this.save.coins; }) ?? list('upgrade')[0]; $('shop').classList.add('show'); $('hud').style.visibility = 'hidden'; void this.build().then(() => this.show(this.save.gun)); this.draw(); }
-  close(): void { this.isOpen = false; $('shop').classList.remove('show'); $('hud').style.visibility = ''; }
+  close(): void { this.isOpen = false; setGun(this.save.gun); $('shop').classList.remove('show'); $('hud').style.visibility = ''; }
   update(dt: number): void {
     this.time += dt; this.kick = Math.max(0, this.kick - dt * 4); this.spin *= Math.exp(-dt * 3); this.turn += dt * ((Math.PI * 2) / 8) * (Math.abs(this.spin) > 0.002 ? 0 : 1); this.piece.rotation.y = this.turn; drip(this.cup, this.time); twinkle(this.time); wobble(this.cup, this.time, 0.2 + this.kick);
     if (this.cash !== this.save.coins) { const d = this.save.coins - this.cash; this.cash += Math.abs(d) < 2 ? d : d * Math.min(1, dt * 7); $('shopCash').textContent = money(this.cash); }
   }
   render(renderer: THREE.WebGLRenderer): void {
-    const w = innerWidth, h = innerHeight, aspect = w / h, tall = aspect < 1; this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
+    const w = renderer.domElement.clientWidth || innerWidth, h = renderer.domElement.clientHeight || innerHeight, aspect = w / h, tall = aspect < 1; this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
     if (this.back) { const dist = 10, vh = 2 * Math.tan(THREE.MathUtils.degToRad(17.5)) * (dist + 4.2), vw = vh * aspect, s = Math.max(vw / this.art, vh); this.back.scale.set(s * this.art, s, 1); this.back.position.set(0, tall ? vh * 0.08 : 0, -dist); }
     // the gun floats above the item row: the buttons take the bottom third
     const k = Math.tan(THREE.MathUtils.degToRad(17.5)) * 4.2; this.stand.position.set(0, (tall ? 0.18 : 0.1) * k, -this.kick * this.kick * 0.5); this.stand.scale.setScalar(tall ? 0.55 : 0.8);
@@ -81,7 +81,7 @@ export class Workshop {
   private draw(): void {
     const s = this.save; $('shopCash').textContent = money(this.cash);
     $('tabs').innerHTML = TABS.map(([t, label]) => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${label}</button>`).join('');
-    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); if (this.tab !== 'gun') void this.show(this.save.gun); else if (READY.includes(this.pick.id as GunId)) void this.show(this.pick.id as GunId); this.dressUp(); this.draw(); }));
+    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); if (this.tab !== 'gun') { setGun(this.save.gun); void this.show(this.save.gun); } else if (READY.includes(this.pick.id as GunId)) void this.show(this.pick.id as GunId); this.dressUp(); this.draw(); }));
     const items = list(this.tab);
     $('items').innerHTML = items.map((it, i) => {
       const ready = it.tab !== 'gun' || READY.includes(it.id), p = price(s, it), on = this.worn(it), mine = it.tab === this.pick.tab && it.id === this.pick.id;

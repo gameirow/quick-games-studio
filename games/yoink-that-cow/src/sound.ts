@@ -319,6 +319,7 @@ const gunSound = (k: string) => { for (const g of Object.values(GUN_R)) if (g?.[
 /** Renders a single sound buffer once on demand (fast at 22 kHz, never stalls startup). */
 function bakeOne(k: string): AudioBuffer | null {
   if (bufs[k]) return bufs[k];
+  if (isBrowser && !ctx) return null;
   const spec = R[k] ?? gunSound(k); if (!spec) return null;
   const [sec, gen, peak] = spec, len = Math.max(1, Math.ceil(sec * SR));
   const b = ctx ? ctx.createBuffer(1, len, SR) : new AudioBuffer({ length: len, sampleRate: SR }), d = b.getChannelData(0);
@@ -327,14 +328,20 @@ function bakeOne(k: string): AudioBuffer | null {
 }
 /** One sound per slice while the page idles, so the first click never stalls. */
 function bake() {
+  if (isBrowser && !ctx) { baking = false; return; }
   const k = todo.shift(); if (!k) { baking = false; for (const f of done.splice(0)) f(); return; } baking = true;
   bakeOne(k); setTimeout(bake, isBrowser ? 55 : 1);
 }
-let baking = true; const done: (() => void)[] = [], made = new Set<GunId>(); let gun: GunId = 'red';
-setTimeout(bake, isBrowser ? 180 : 10);
+let baking = !isBrowser; const done: (() => void)[] = [], made = new Set<GunId>(); let gun: GunId = 'red';
+if (!isBrowser) setTimeout(bake, 10);
 /** Builds a gun's sounds, once, in the same idle slices; resolves when they can be played. */
 export function prepare(id: GunId): Promise<void> {
-  const own = GUN_R[id]; if (own && !made.has(id)) { made.add(id); todo.unshift(...Object.keys(own)); if (!baking) { baking = true; setTimeout(bake, 0); } }
+  const own = GUN_R[id];
+  if (own && !made.has(id)) {
+    made.add(id); todo.unshift(...Object.keys(own));
+    if (!baking && (!isBrowser || ctx)) { baking = true; setTimeout(bake, 0); }
+  }
+  if (isBrowser && !ctx) return Promise.resolve();
   return new Promise((ok) => { if (!own || Object.keys(own).every((k) => bufs[k])) ok(); else done.push(ok); });
 }
 /** From now on the shot and the tug, stretch and launch takes are this gun's, once they are built. */
@@ -361,6 +368,7 @@ export function unlock() {
     // iOS Safari requires starting a silent buffer synchronously inside a touch/click gesture to unlock audio
     try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, SR); s.connect(ctx.destination); s.start(0); } catch { /* ignore */ }
   }
+  if (todo.length && !baking) { baking = true; setTimeout(bake, 40); }
 }
 if (isBrowser) {
   const poke = () => { if (!ctx || ctx.state !== 'running') unlock(); };

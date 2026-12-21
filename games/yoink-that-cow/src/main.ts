@@ -43,7 +43,11 @@ async function start(): Promise<void> {
   const loading = new Map<Kind, Promise<void>>(), load = (k: Kind) => { let p = loading.get(k); if (!p) { p = loadRig(k).then((q) => { src.push(q); hud.addFaces(portraits(renderer, [q])); }, (e) => { loading.delete(k); throw e; }); loading.set(k, p); } return p; };
   const need = (ks: Kind[]): Promise<void> => Promise.all(ks.filter((k) => !src.some((q) => q.kind === k)).map(load)).then(() => {});
   portalMute((on) => { setMuted = on; muting(); });
-  let sharp: number = mobile ? QUALITY.mobileSharp : QUALITY.sharp; function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+  let sharp: number = mobile ? QUALITY.mobileSharp : QUALITY.sharp;
+  function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; syncGameplay(); });
+  canvas.addEventListener('webglcontextrestored', () => { paused = false; last = performance.now(); resize(); syncGameplay(); });
   const quality = new Quality([
     () => { const was = renderer.getPixelRatio(); sharp = 1; resize(); return renderer.getPixelRatio() < was; }, // sharpness: costs most on phones with dense screens
     () => { land.sun.castShadow = false; return true; },

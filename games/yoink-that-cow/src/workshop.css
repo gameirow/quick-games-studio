@@ -2,13 +2,13 @@
 #shop{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;pointer-events:none;font:800 clamp(12px,min(2.3vw,3.4vh),22px)/1.15 system-ui,sans-serif;color:#fff;text-shadow:0 .08em 0 #0007}
 #shop.show{display:flex}
 #shop>*{pointer-events:auto}
-#shopTop{display:flex;align-items:center;gap:.5em;padding:.6em .8em}
+#shopTop{display:flex;align-items:center;gap:.5em;padding:calc(.6em + env(safe-area-inset-top)) calc(.8em + env(safe-area-inset-right)) .6em calc(.8em + env(safe-area-inset-left))}
 #tabs{display:flex;gap:.35em;flex-wrap:wrap}
 #tabs button,#items button{font:inherit;color:#5b3413;text-shadow:none;background:#fff3dc;border:0;border-radius:.55em;box-shadow:0 .16em 0 #8a5a2b;cursor:pointer}
 #tabs button{padding:.4em .85em}#tabs button.on{background:#ffd24a;box-shadow:0 .16em 0 #b07d12}
 #shopCash{margin-left:auto;font-size:1.5em;color:#ffe15a;text-shadow:0 .08em 0 #6b3a10,0 0 .4em #0006}
 #stage{flex:1;touch-action:none;cursor:grab}
-#shopBottom{display:flex;flex-direction:column;align-items:center;gap:.45em;padding:.5em .8em 1em;background:linear-gradient(#0000,#2b170acc 35%)}
+#shopBottom{display:flex;flex-direction:column;align-items:center;gap:.45em;padding:.5em calc(.8em + env(safe-area-inset-right)) calc(1em + env(safe-area-inset-bottom)) calc(.8em + env(safe-area-inset-left));background:linear-gradient(#0000,#2b170acc 35%)}
 #items{display:flex;gap:.45em;flex-wrap:wrap;justify-content:center}
 #items button{min-width:6.4em;padding:.45em .6em;display:flex;flex-direction:column;align-items:center;gap:.1em}
 #items button small{font-size:.8em;color:#a0662b}#items .pips{letter-spacing:.08em;color:#e0a020}
