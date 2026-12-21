@@ -25,7 +25,9 @@ export function placePicker(game: Game, land: Field, hud: Hud, need: (k: Kind[])
   game.onFinish = (before, celebrate = false) => {
     const n = opened(before, s.caught), next = before > 0 && !n.length ? picks(s.place, s.caught, s.best).find((p) => p.locked) : undefined;
     if (celebrate || n.length) portalSdk.happyTime();
-    news = n.length ? `${ICON[n[n.length - 1]]} ${NAME[n[n.length - 1]]} is open!` : '';
+    const fresh = n.length ? n[n.length - 1] : null;
+    hud.setUnlockCta(fresh ? { id: fresh, label: `${ICON[fresh]} ${SHORT[fresh].toUpperCase()}` } : null);
+    news = fresh ? `${ICON[fresh]} ${NAME[fresh]} is open!` : '';
     teaser = next ? `Next: ${ICON[next.id]} ${NAME[next.id]} (${s.caught}/${OPEN[next.id]})` : '';
     fail = why = ''; show();
   };

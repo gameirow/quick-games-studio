@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from '../src/rules/save.ts';
-import { buy, canAffordAny, effects, equip, price, UPGRADE_PRICE } from '../src/rules/shop.ts';
+import { buy, canAffordAny, effects, equip, nextGoal, price, UPGRADE_PRICE } from '../src/rules/shop.ts';
 
 const box = new Map<string, string>(); Object.assign(globalThis, { window: { localStorage: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) } } });
 beforeEach(() => { box.clear(); box.set('yoink-that-cow', '{}'); }); // shared/storage keeps a copy in memory too: an empty save, not a missing one, starts each test fresh
@@ -52,4 +52,14 @@ test('canAffordAny lights up at $300 (the cheapest rope) and turns off once brok
   const s = loadGame(); assert.equal(canAffordAny(s), false);
   s.coins = 299; assert.equal(canAffordAny(s), false);
   s.coins = 300; assert.equal(canAffordAny(s), true);
+});
+test('unlockable guns grant signature perks and nextGoal reports nearest item', () => {
+  const s = rich();
+  assert.ok(buy(s, { tab: 'gun', id: 'moo' })); assert.equal(effects(s).mooCalm, true);
+  assert.ok(buy(s, { tab: 'gun', id: 'cluck' })); near(effects(s).speed, 1.15);
+  assert.ok(buy(s, { tab: 'gun', id: 'trombone' })); assert.equal(effects(s).brassStun, true);
+  assert.ok(buy(s, { tab: 'gun', id: 'sweet' })); assert.equal(effects(s).candyBonus, 12);
+  assert.ok(buy(s, { tab: 'gun', id: 'flush' })); near(effects(s).home, 0.85); near(effects(s).payMult, 1.15);
+  const fresh = loadGame(); fresh.coins = 220;
+  assert.deepEqual(nextGoal(fresh), { name: 'String of sausages', need: 80 });
 });

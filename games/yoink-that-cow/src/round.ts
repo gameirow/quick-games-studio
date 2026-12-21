@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Aim, Look } from './aim.ts';
 import { Animal } from './animal.ts';
-import { EYE, type Field } from './field.ts';
+import { EYE, PEN, type Field } from './field.ts';
 import { groundY } from './ground.ts';
 import type { Gun } from './gun.ts';
 import type { Hud } from './hud.ts';
@@ -9,13 +9,13 @@ import { NightTorch } from './night.ts';
 import { gild, type Hit, type PickupsView } from './pickups3d.ts';
 import type { Puffs } from './puffs.ts';
 import type { RigSource } from './rig.ts';
-import { RULE, kinds, type PlaceId } from './rules/places.ts';
+import { ICON, NAME, NEW_SPECIES_BONUS, OPEN, RULE, SPECIES_INFO, SPECIES_TOTAL, kinds, picks, type PlaceId } from './rules/places.ts';
 import { advanceChores, choreMultiplier } from './rules/chores.ts';
-import { CLOCK, Round, type Kind } from './rules/orders.ts';
+import { CLOCK, ORDER_PRIZE, Round, SPEED_ORDER, type Kind } from './rules/orders.ts';
 import { tally } from './rules/pay.ts';
 import { Pickups, type Spawn } from './rules/pickups.ts';
 import { bank, loadGame, store } from './rules/save.ts';
-import { canAffordAny, effects, GUNS, type Effects } from './rules/shop.ts';
+import { canAffordAny, effects, GUNS, nextGoal, type Effects } from './rules/shop.ts';
 import { card, fanfare, ladder, play, setGun, setPlace, vary } from './sound.ts';
 import { CLOSE, CROWD, FUNNY, GUN, PICKUP, VIEW, WEIGHT } from './tuning.ts';
 
@@ -25,7 +25,7 @@ type Mode = 'aim' | 'shot' | 'home' | 'hooked' | 'reel';
 const intruders: Partial<Record<Kind, number>> = {
   goat: 1, monkey: 1, bull: Infinity, polar: Infinity, lion: Infinity, trex: Infinity, keeper: Infinity,
 };
-interface Guest { a: Animal; /** The board asked for it. */ wanted: boolean; /** Counted in this order: a goat can knock it out. */ scored: boolean; leaving: boolean; size: number; /** Golden: pays five times, never wrong. */ gold?: boolean }
+interface Guest { a: Animal; /** The board asked for it. */ wanted: boolean; /** Counted in this order: a goat can knock it out. */ scored: boolean; leaving: boolean; size: number; /** Golden: pays five times, never wrong. */ gold?: boolean; /** Plunged right on the head/snout for +50% snoot bonus. */ head?: boolean }
 interface Parts { src: RigSource[]; scene: THREE.Scene; camera: THREE.PerspectiveCamera; aim: Aim; gun: Gun; hud: Hud; puffs: Puffs; land: Field; picks: PickupsView }
 const { clamp, degToRad: rad, radToDeg: deg } = THREE.MathUtils, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
 
@@ -66,6 +66,7 @@ export class Game {
     const { puffs, gun } = this.p, big = WEIGHT[a.kind], g = this.guests.find((q) => q.a === a), at = C.set(a.pos.x, groundY(a.pos.x, a.pos.z) + 0.3, a.pos.z);
     if (what === 'launch') {
       vary('twang'); vary(`${a.kind}Panic`); vary('whistle', 1.2, 0.6); this.freeze = 0.04; this.shake = 0.5; gun.recoil = 1.6; puffs.burst(at, 12, this.place === 'bay' ? 0xdcf4ff : 0xc8e08a, 0.5 + big * 0.45, 7);
+      if (this.fx.brassStun) { Animal.stare = Math.max(Animal.stare, 1.2); puffs.burst(at, 10, 0xffe46a, 0.6, 8); }
       const way = Math.random() < 0.5 ? -1 : 1; for (const o of this.field) if (o !== a && o.pos.distanceTo(a.pos) < (o.kind === a.kind ? 45 : 14)) o.bolt(a.kind === 'cow' && o.kind === 'cow' ? way : undefined); // one cow goes, the herd goes
     } else if (what === 'splat') { vary('splat'); play('squeak'); this.shake = 0.9; this.freeze = 0.06; this.punish(a); }
     else if (what === 'land' || what === 'plant') {
@@ -80,10 +81,33 @@ export class Game {
   }
   private leave(g: Guest): void { g.leaving = true; this.p.puffs.burst(C.copy(g.a.pos).setY(1), 6, 0xfff2c8, 0.7, 4); }
   private right(g: Guest): void {
-    const { rules } = this, { hud } = this.p, before = rules.animals; ladder(rules.streak); const l = rules.landed(g.a.kind, true); if (!l.right) return; g.scored = true;
-    if (g.gold) { this.powersHit++; rules.animals += (rules.animals - before) * (PICKUP.goldTimes - 1); hud.float(`x${PICKUP.goldTimes}!`, true, true); play('register', 1.1, 0.8); play('choir'); this.p.puffs.burst(C.copy(g.a.pos).setY(1.2), 14, 0xffd24a, 0.6, 7); } this.cash(); hud.streak(rules.streak);
+    const { rules } = this, { hud, puffs } = this.p, before = rules.animals; ladder(rules.streak); const l = rules.landed(g.a.kind, true, { head: g.head }); if (!l.right) return; g.scored = true;
+    const penSpot = C.copy(g.a.pos).setY(1.2);
+    if (g.gold) { this.powersHit++; rules.animals += (rules.animals - before) * (PICKUP.goldTimes - 1); hud.float(`x${PICKUP.goldTimes}!`, true, true); play('register', 1.1, 0.8); play('choir'); puffs.burst(penSpot, 14, 0xffd24a, 0.6, 7); }
+    else if (l.head) { hud.float(`🎯 SNOOT +$${l.pay}`, true, true); puffs.burst(penSpot, 10, 0xfff09a, 0.5, 6); }
+    if (this.fx.candyBonus > 0) { rules.animals += this.fx.candyBonus; puffs.burst(penSpot, 7, 0xff80c8, 0.45, 5); }
+    const sp = SPECIES_INFO[g.a.kind];
+    if (sp && !this.save.seen.includes(g.a.kind)) {
+      this.save.seen.push(g.a.kind); store(this.save);
+      rules.animals += NEW_SPECIES_BONUS;
+      play('chime', 1.15, 0.8);
+      hud.banner(`✨ NEW! ${sp[0]} ${sp[1]} (${this.save.seen.length}/${SPECIES_TOTAL}) +$${NEW_SPECIES_BONUS}`, 'new', 1800);
+    }
+    if (l.buzzer) { play('register', 1.15, 0.85); hud.banner('⏱️ BUZZER BEATER! +$50', 'fever', 1600); }
+    else if (l.feverStart) { fanfare(); play('shimmer', 1.1, 0.8); hud.banner('🔥 YOINK FEVER! 1-TAP · 2× CASH!', 'fever', 1750); puffs.burst(C.set(PEN.x, 1.8, PEN.z), 18, 0xffb81c, 0.8, 9); }
+    this.cash(); hud.streak(rules.streak, rules.fever);
     if (!l.orderDone) { hud.board(rules.order); return; }
-    if (l.bonusTime >= 1) hud.float(`+${Math.round(l.bonusTime)}s`, true); fanfare(); for (const q of this.guests) if (q.scored) { q.scored = false; if (q.a.state === 'pen') this.leave(q); } // the rest leave once they are back on their feet
+    const bonusS = Math.round(l.bonusTime);
+    if (bonusS >= 1) hud.float(`+${bonusS}s`, true);
+    fanfare();
+    puffs.burst(C.set(PEN.x, 1.6, PEN.z), 16, 0xffe066, 0.75, 8);
+    if (l.speedOrder) {
+      play('register', 1.12, 0.75);
+      hud.banner(`⚡ SPEED ORDER #${rules.done}! +$${ORDER_PRIZE + SPEED_ORDER.bonus}${bonusS >= 1 ? ` · +${bonusS}s` : ''}`, 'gold', 1550);
+    } else if (!l.feverStart && !l.buzzer) {
+      hud.banner(`✅ ORDER #${rules.done}! +$${ORDER_PRIZE}${bonusS >= 1 ? ` · +${bonusS}s` : ''}`, 'gold', 1350);
+    }
+    for (const q of this.guests) if (q.scored) { q.scored = false; if (q.a.state === 'pen') this.leave(q); } // the rest leave once they are back on their feet
     this.fill(false); hud.board(rules.order, true);
   }
   private cash(): void {
@@ -157,13 +181,21 @@ export class Game {
     if (hit) this.power(hit); else if (best) this.hook(best, part); else if (stop) { play('miss'); this.rules.missed(); this.p.hud.streak(0); puffs.burst(gun.shot.position, 6, 0xb5d872, 0.5, 3); for (const o of this.field) if (o.pos.distanceTo(gun.shot.position) < 10) o.bolt(); this.home(true); }
   }
   private home(missed: boolean): void { this.missed = missed; this.from.copy(this.p.gun.shot.position); this.p.gun.taut = false; this.set('home'); }
-  private hook(a: Animal, part: 'body' | 'head'): void { this.hooked = a; a.hook(part, this.fx.pullsLess); vary('stick'); play(a.kind, 1.25, 0.9); this.freeze = 0.05; this.shake = 0.3; this.p.puffs.burst(a.grip(A), 5, 0xffffff, 0.3, 3); this.p.gun.taut = true; this.set('hooked'); }
+  private hook(a: Animal, part: 'body' | 'head'): void {
+    this.hooked = a;
+    const snoot = part === 'head' && this.rules.wants(a.kind);
+    const less = this.rules.fever > 0 ? 99 : this.fx.pullsLess + (snoot ? 1 : 0);
+    a.hook(part, less); vary('stick'); play(a.kind, snoot ? 1.45 : 1.25, 0.9);
+    if (snoot) { play('pop', 1.65, 0.7); this.p.puffs.burst(a.grip(A), 9, 0xffe87a, 0.45, 5); }
+    else this.p.puffs.burst(a.grip(A), 5, 0xffffff, 0.3, 3);
+    this.freeze = 0.05; this.shake = 0.3; this.p.gun.taut = true; this.set('hooked');
+  }
   private pull(): boolean {
     const a = this.hooked, { gun } = this.p; if (this.mode !== 'hooked' || !a) return false; if (a.state !== 'hooked') return true; // still skidding: the press is used up, so it can't fire later
     const last = a.pull(); gun.recoil = 1.2; gun.tug = 1; this.shake = Math.max(this.shake, 0.35); this.t = 0;
-    if (this.save.gun === 'moo') this.p.puffs.burst(gun.shot.position, 7, 0xfdfbf2, 0.3, 4); // the udder squirts milk
+    if (this.fx.mooCalm) { this.p.puffs.burst(gun.shot.position, 7, 0xfdfbf2, 0.3, 4); Animal.stare = Math.max(Animal.stare, 0.85); } // Moo-zooka milk squirt calms nearby animals
     if (!last) { vary('tug', 1 + 0.14 * (3 - a.pullsLeft)); this.p.puffs.burst(A.set(a.pos.x, groundY(a.pos.x, a.pos.z) + 0.3, a.pos.z), this.place === 'bay' ? 12 : 8, this.place === 'bay' ? 0xdcf4ff : 0xc8e08a, 0.6, 5); return true; }
-    const wanted = this.rules.yoinked(a.kind), gold = this.gold?.a === a; if (gold) { this.pickups.take(this.gold!.id); this.gold = null; } a.willSplat = !gold && !wanted && !intruders[a.kind]; vary('creak'); this.field.splice(this.field.indexOf(a), 1); this.guests.push({ a, wanted, scored: false, leaving: false, size: 1, gold: gold && wanted }); this.coming.push({ kind: a.kind, t: 1.3 }); this.set('reel'); return true;
+    const wanted = this.rules.yoinked(a.kind), gold = this.gold?.a === a; if (gold) { this.pickups.take(this.gold!.id); this.gold = null; } a.willSplat = !gold && !wanted && !intruders[a.kind]; vary('creak'); this.field.splice(this.field.indexOf(a), 1); this.guests.push({ a, wanted, scored: false, leaving: false, size: 1, gold: gold && wanted, head: a.hit === 'head' }); this.coming.push({ kind: a.kind, t: 1.3 }); this.set('reel'); return true;
   }
   private release(): void { if (!this.hooked) return; this.hooked = null; play('pop', 1.2, 0.6); this.home(false); }
   private finish(): void {
@@ -182,9 +214,20 @@ export class Game {
       this.save.choresDone = ch.choresDone;
     }
     store(this.save);
+    const shopReady = canAffordAny(this.save);
+    let nudge = '';
+    const nextLocked = picks(this.save.place, this.save.caught, this.save.best).find((p) => p.locked);
+    if (nextLocked && OPEN[nextLocked.id] - this.save.caught <= 12) {
+      const rem = OPEN[nextLocked.id] - this.save.caught;
+      nudge = `${ICON[nextLocked.id]} Only ${rem} more catch${rem === 1 ? '' : 'es'} to unlock ${NAME[nextLocked.id]}!`;
+    } else if (!shopReady) {
+      const goal = nextGoal(this.save);
+      if (goal && goal.need <= 450) nudge = `⚡ Only $${goal.need.toLocaleString('en-US')} more for ${goal.name}!`;
+    }
     this.p.hud.results(r, t, b.starPrize, b.record, this.save.coins, k.grabbed, k.coins, {
       chores: this.save.chores, completed: ch.completed, chorePrize: ch.rewardCoins,
-      choreMult: choreMultiplier(this.save.choresDone), shopReady: canAffordAny(this.save), first: before === 0,
+      choreMult: choreMultiplier(this.save.choresDone), shopReady, first: before === 0,
+      nudge, species: { count: this.save.seen.length, total: SPECIES_TOTAL },
     });
     this.onFinish(before, b.record || t.stars === 3);
   }
@@ -244,7 +287,7 @@ export class Game {
     const panic = rules.state === 'run' ? clamp((10 - rules.clock) / 8, 0, 1) : 0, sh = this.shake * this.shake * rad(aim.fov) * 0.06 + panic * 0.0012 * (aim.fov / VIEW.fov);
     camera.fov = aim.fov; camera.updateProjectionMatrix(); camera.rotation.set(aim.pitch + Math.sin(T * 71) * sh, aim.yaw + Math.sin(T * 59 + 1) * sh, Math.sin(T * 47) * sh * 0.6); camera.updateMatrixWorld(); this.torch.aim(aim.sight()); land.setPanic(panic); gun.update(dt, T, aim.ptr); puffs.update(dt, camera);
 
-    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !aim.touch && !this.hooked && rules.state !== 'over', loaded, !!w); hud.zoomState(aim.isTouchZoomed, aim.touch && loaded && rules.state !== 'over'); hud.clock(rules.clock, hot); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime, this.snow, this.poop, this.boo);
+    const w = loaded ? this.watched() : null; if (w && aim.zoomed) w.notice(dt); hud.cross(aim.ptr.x, aim.ptr.y, !aim.touch && !this.hooked && rules.state !== 'over', loaded, !!w); hud.zoomState(aim.isTouchZoomed, aim.touch && loaded && rules.state !== 'over'); hud.clock(rules.clock, hot); hud.streak(rules.streak, rules.fever); hud.mess(this.stink, panic * (0.55 + 0.45 * Math.sin(T * 9)), this.slime, this.snow, this.poop, this.boo);
     if (rules.state === 'ready' && loaded) hud.say(aim.touch ? 'Tap to fire · Drag to look' : 'Hold to zoom, let go to fire'); else if (this.mode === 'hooked' && rules.right + rules.wrong < 3) hud.say(aim.touch ? 'TAP TO YOINK!' : 'CLICK TO YOINK!', true); else hud.say('');
   }
 

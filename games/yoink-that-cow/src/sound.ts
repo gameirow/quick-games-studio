@@ -441,12 +441,12 @@ export function ambience(on: boolean) {
     calmNext += eighth; calmStep++;
   }
 }
-export function music(on: boolean, timeLeft: number) {
+export function music(on: boolean, timeLeft: number, fever = false) {
   if (!ctx || ctx.state !== 'running' || muted) { if (!on || muted) next = 0; return; } if (!on) { next = 0; return; } if (next < ctx.currentTime) { next = ctx.currentTime + 0.03; }
   const rush = Math.max(0, Math.min(1, (30 - timeLeft) / 30)), last = timeLeft < 10, p = musicPlace;
   const night = p === 'night', moon = p === 'moon', bay = p === 'bay', sav = p === 'savanna', dino = p === 'dino', city = p === 'city', swamp = p === 'swamp';
   const baseBpm = night ? 104 : swamp ? 98 : moon ? 110 : bay ? 114 : city ? 124 : sav ? 122 : dino ? 116 : 118;
-  const bpm = baseBpm + rush * (night || swamp ? 48 : 62), six = 60 / bpm / 4, key = last ? 2 : rush > 0.4 ? 1 : 0;
+  const bpm = baseBpm + rush * (night || swamp ? 48 : 62) + (fever ? 22 : 0), six = 60 / bpm / 4, key = (last ? 2 : rush > 0.4 ? 1 : 0) + (fever ? 2 : 0);
   const vol = night ? 0.58 : swamp ? 0.72 : 1, lead = moon ? 'theremin' : bay ? 'iceBell' : sav ? 'marimba' : dino ? 'tom' : city ? 'brassLead' : swamp ? 'organ' : 'pluck';
   const shift = night ? -12 : swamp ? -5 : 0;
   while (next < ctx.currentTime + 0.12) {

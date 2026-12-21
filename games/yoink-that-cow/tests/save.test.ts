@@ -9,7 +9,7 @@ Object.assign(globalThis, { window: win });
 beforeEach(() => { delete win.CrazyGames; useCrazyGamesData([KEY]); box.clear(); box.set(KEY, '{}'); });
 const round = (stars: 0 | 1 | 2 | 3, total: number, right = 10) => ({ accuracy: 1, times: 1 as const, stars, total, right });
 
-test('a new player starts with nothing', () => assert.deepEqual(loadGame(), { v: 2, coins: 0, caught: 0, stars: {}, best: {}, sound: true, music: true, levels: { spring: 0, winch: 0, watch: 0, tip: 0, lucky: 0 }, owned: [], gun: 'red', head: 'classic', rope: 'own', place: 'farm', chores: initialChores(0), choresDone: 0 }));
+test('a new player starts with nothing', () => assert.deepEqual(loadGame(), { v: 2, coins: 0, caught: 0, stars: {}, best: {}, sound: true, music: true, levels: { spring: 0, winch: 0, watch: 0, tip: 0, lucky: 0 }, owned: [], gun: 'red', head: 'classic', rope: 'own', place: 'farm', chores: initialChores(0), choresDone: 0, seen: [] }));
 test('a version 1 save keeps coins, stars, best and caught; new fields default', () => {
   box.set(KEY, JSON.stringify({ v: 1, coins: 1234, caught: 56, stars: { farm: 2 }, best: { farm: 700 }, sound: false, music: true })); const s = loadGame();
   assert.deepEqual([s.v, s.coins, s.caught, s.stars.farm, s.best.farm, s.sound], [2, 1234, 56, 2, 700, false]); assert.deepEqual([s.gun, s.head, s.rope, s.place, s.owned.length, s.levels.spring], ['red', 'classic', 'own', 'farm', 0, 0]);

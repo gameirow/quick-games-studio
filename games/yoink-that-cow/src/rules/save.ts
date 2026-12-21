@@ -42,6 +42,7 @@ export interface Save {
   v: 2; coins: number; caught: number; stars: Record<string, number>; best: Record<string, number>; sound: boolean; music: boolean;
   /** Workshop upgrades, 0 to 3; an older save with more is clamped to 3. */ levels: Record<Upgrade, number>; /** Bought items as "gun:moo", "head:wide", "rope:scarf". */ owned: string[]; gun: GunId; head: HeadId; rope: RopeId; /** Last place played. */ place: string;
   /** Rotating 3-slot farm chores and total completed count. */ chores: Chore[]; choresDone: number;
+  /** Unique wanted species caught at least once (for discovery album). */ seen: string[];
 }
 /** Every place the save may name; the place rules come in their own file. */
 export const PLACE_IDS = ['farm', 'night', 'bay', 'moon', 'savanna', 'dino', 'city', 'swamp'] as const;
@@ -54,6 +55,7 @@ const known = (o: string): boolean => { const [tab, id] = o.split(':'); const al
 export function loadGame(): Save {
   const s = loadRaw(KEY), lv = (s.levels && typeof s.levels === 'object' ? s.levels : {}) as Record<string, unknown>;
   const owned = Array.isArray(s.owned) ? [...new Set(s.owned.filter((o): o is string => typeof o === 'string' && known(o)))] : [];
+  const seen = Array.isArray(s.seen) ? [...new Set(s.seen.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length < 24))] : [];
   const pick = <K extends string>(v: unknown, all: Record<K, { price: number }>, tab: string, none: K): K => (typeof v === 'string' && v in all && (all[v as K].price === 0 || owned.includes(`${tab}:${v}`)) ? (v as K) : none);
   const choresDone = num(s.choresDone);
   const chores = Array.isArray(s.chores) ? sanitizeChores(s.chores, choresDone) : initialChores(choresDone);
@@ -61,7 +63,7 @@ export function loadGame(): Save {
     v: 2, coins: num(s.coins), caught: num(s.caught), stars: map(s.stars, 3), best: map(s.best), sound: s.sound !== false, music: s.music !== false,
     levels: { spring: num(lv.spring, MAX_LEVEL), winch: num(lv.winch, MAX_LEVEL), watch: num(lv.watch, MAX_LEVEL), tip: num(lv.tip, MAX_LEVEL), lucky: num(lv.lucky, MAX_LEVEL) }, owned,
     gun: pick(s.gun, GUNS, 'gun', 'red'), head: pick(s.head, HEADS, 'head', 'classic'), rope: pick(s.rope, ROPES, 'rope', 'own'), place: 'farm',
-    chores, choresDone,
+    chores, choresDone, seen,
   };
   // a place you can't play yet (not open, or not built in this version) falls back to the farm
   const want = PLACE_IDS.find((p) => p === s.place); if (want && playable().includes(want) && isOpen(want, out.caught)) out.place = want; return out;

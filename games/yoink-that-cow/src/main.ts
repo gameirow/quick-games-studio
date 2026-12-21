@@ -126,7 +126,7 @@ async function start(): Promise<void> {
   /** The portal hears when play starts and stops: results, pause, workshop and hidden tabs are stops. */
   const signal = () => { const s = game.rules.state; if (s === was) return; was = s; syncGameplay(); };
   // a hidden tab draws no frames, and one frame never counts for more than 0.05 s: coming back costs the player nothing
-  renderer.setAnimationLoop((now) => { const real = Math.max(0, (now - last) / 1000); last = now; if (manual || paused || userPaused || tabHidden) { music(false, game.rules.clock); ambience(!manual && !paused && !tabHidden && game.save.music); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); const run = game.rules.state === 'run'; music(game.save.music && run, game.rules.clock); ambience(game.save.music && !run); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
+  renderer.setAnimationLoop((now) => { const real = Math.max(0, (now - last) / 1000); last = now; if (manual || paused || userPaused || tabHidden) { music(false, game.rules.clock); ambience(!manual && !paused && !tabHidden && game.save.music); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); const run = game.rules.state === 'run'; music(game.save.music && run, game.rules.clock, game.rules.fever > 0); ambience(game.save.music && !run); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
   // the gun is loaded from the first frame, so play starts now: CrazyGames counts load time up to here
   requestAnimationFrame(() => { portalSdk.loadingFinished(); syncGameplay(); });
   if (import.meta.env.DEV) Object.assign(window, { __t: {

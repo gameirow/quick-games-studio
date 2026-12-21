@@ -14,6 +14,10 @@ export interface ResultsMeta {
   shopReady: boolean;
   /** The player's very first round: no chore yet, one thing at a time. */
   first?: boolean;
+  /** Short "so close!" retention hook shown above PLAY AGAIN. */
+  nudge?: string;
+  /** Unique wanted species caught so far (out of total). */
+  species?: { count: number; total: number };
 }
 
 const $ = (id: string) => document.getElementById(id)!, PAPER = 0xf7e7c0, money = (n: number) => '$' + n.toLocaleString('en-US');
@@ -41,6 +45,7 @@ export class Hud {
   /** Portraits of animals that loaded later. */ addFaces(f: Partial<Record<Kind, string>>): void { Object.assign(this.face, f); }
   constructor(face: Record<Kind, string>) {
     this.face = face; $('again').addEventListener('click', () => this.onAgain()); $('toShop').addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); this.onShop(); }); $('placeRow').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); this.onPlace(b.dataset.id!); });
+    $('playNew').addEventListener('click', (e) => { const b = e.currentTarget as HTMLButtonElement; b.blur(); if (b.dataset.id) this.onPlace(b.dataset.id); });
     // #over always fills the window, whatever the card's type size: refit whenever the window changes
     new ResizeObserver(() => this.fit()).observe($('over'));
     $('over').addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#againRow,#placeRow')) this.skip(); });
@@ -97,20 +102,41 @@ export class Hud {
   }
   nudgePlace(): void { for (const id of ['placeNote', 'pauseNote']) $(id).animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 220 }); }
   cash(n: number): void { this.text('cash', money(n)); }
-  streak(n: number): void {
-    const el = $('streak');
-    if (n >= 2) {
+  streak(n: number, feverSec = 0): void {
+    const el = $('streak'), fv = $('fever');
+    const inFever = feverSec > 0;
+    fv.classList.toggle('on', inFever);
+    if (inFever) {
+      const label = `🔥 FEVER 2× · ${Math.ceil(feverSec)}s`;
+      if (this.shown.streak !== label) { el.textContent = this.shown.streak = label; el.classList.add('show', 'fever'); }
+    } else if (n >= 2) {
       const pct = Math.min(n, 5) * 10;
       const label = `🔥 ×${n} (+${pct}%)`;
       if (this.shown.streak !== label) {
         el.textContent = this.shown.streak = label;
-        el.classList.add('show');
+        el.classList.add('show'); el.classList.remove('fever');
         el.animate([{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 180 });
       }
     } else if (this.shown.streak) {
       this.shown.streak = '';
-      el.classList.remove('show');
+      el.classList.remove('show', 'fever');
     }
+  }
+  private bannerTimer = 0;
+  /** Snappy center-top celebration pop under the WANTED board. */
+  banner(text: string, tone: 'gold' | 'fever' | 'new' = 'gold', ms = 1450): void {
+    const el = $('banner');
+    clearTimeout(this.bannerTimer);
+    el.textContent = text;
+    el.className = `show ${tone}`;
+    this.bannerTimer = window.setTimeout(() => { el.classList.remove('show'); }, ms);
+  }
+  /** Big glowing CTA on Results when a new map just unlocked. */
+  setUnlockCta(place: { id: string; label: string } | null): void {
+    const b = $('playNew') as HTMLButtonElement;
+    if (place) { b.dataset.id = place.id; b.textContent = `PLAY ${place.label}!`; b.classList.add('show'); }
+    else { delete b.dataset.id; b.textContent = ''; b.classList.remove('show'); }
+    this.fit();
   }
   clock(s: number, hot: boolean): void { this.text('time', hot ? s.toFixed(1) : String(Math.ceil(s))); $('time').classList.toggle('hot', hot); }
   shakeClock(): void { $('time').animate([{ transform: 'translateX(-9px)' }, { transform: 'translateX(9px)' }, { transform: 'none' }], { duration: 90, iterations: 4 }); }
@@ -137,6 +163,8 @@ export class Hud {
     const near = meta?.first ? undefined : (meta?.chores ?? []).filter((c) => c.progress < c.target).sort((a, b) => b.progress / b.target - a.progress / a.target)[0], choresEl = $('chores');
     choresEl.innerHTML = near ? `<div class="choreTop"><span>Chore: ${near.label}</span><b>${near.progress}/${near.target}</b></div><div class="choreBar"><i style="width:${Math.min(100, Math.round((near.progress / Math.max(1, near.target)) * 100))}%"></i></div>` : '';
     choresEl.style.display = near ? 'block' : 'none';
+    this.text('nudge', meta?.nudge ?? '');
+    this.text('speciesTag', meta?.species && meta.species.count >= 2 ? `🐾 Species discovered: ${meta.species.count}/${meta.species.total}` : '');
     $('toShop').classList.toggle('ready', Boolean(meta?.shopReady));
     const plan: [number, () => void][] = []; let at = 350;
     plan.push([at, () => { earn.parentElement!.classList.add('in'); this.count(earn, 0, t.total, 650); this.onBeat('earn'); }]); at += 700;
@@ -167,5 +195,5 @@ export class Hud {
     this.raf = this.counting ? requestAnimationFrame(this.loop) : 0;
   };
   showResults(): void { $('over').classList.add('show'); this.fit(); }
-  hideResults(): void { cancelAnimationFrame(this.raf); this.plan = []; this.runs = []; $('over').classList.remove('show'); $('hud').querySelectorAll('.float').forEach((el) => el.remove()); }
+  hideResults(): void { cancelAnimationFrame(this.raf); clearTimeout(this.bannerTimer); $('banner').classList.remove('show'); $('fever').classList.remove('on'); this.setUnlockCta(null); this.plan = []; this.runs = []; $('over').classList.remove('show'); $('hud').querySelectorAll('.float').forEach((el) => el.remove()); }
 }

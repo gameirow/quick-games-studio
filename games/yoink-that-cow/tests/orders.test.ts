@@ -38,3 +38,35 @@ test('prices: a streak pays up to half extra, every filled order $60', () => {
   r.streak = 50; r.yoinked('cow'); assert.equal(r.landed('cow', true).pay, 30); r.missed(); assert.equal(r.streak, 0);
 });
 test('a longer start (pocket watch) is kept, but never above 90', () => { assert.equal(new Round(() => 0.3, 70).clock, 70); assert.equal(new Round(() => 0.3, 95).clock, 90); assert.equal(new Round(() => 0.3).clock, 60); });
+test('Yoink Fever triggers at 5-streak, doubles animal pay, and breaks on miss/wrong', () => {
+  const r = round();
+  let started = false;
+  for (let i = 0; i < 5; i++) {
+    const k = r.order.find((o) => o.got + o.air < o.need)!.kind;
+    r.yoinked(k);
+    const l = r.landed(k, true);
+    if (i === 4) started = Boolean(l.feverStart);
+  }
+  assert.equal(started, true);
+  assert.ok(r.fever > 7);
+  const k = r.order.find((o) => o.got + o.air < o.need)!.kind;
+  r.yoinked(k);
+  const fl = r.landed(k, true, { head: true });
+  assert.equal(fl.fever, true);
+  assert.equal(fl.head, true);
+  assert.ok(fl.pay >= 30);
+  r.missed();
+  assert.equal(r.fever, 0);
+});
+test('speed order and buzzer beater pay bonus rewards', () => {
+  const r = round();
+  r.tick(3);
+  const l = fill(r);
+  assert.equal(l.speedOrder, true);
+  assert.equal(r.orders, 100);
+  r.yoinked(r.order[0].kind);
+  r.tick(120);
+  const bz = r.landed(r.order[0].kind, true);
+  assert.equal(bz.buzzer, true);
+  assert.ok(bz.pay >= 60);
+});

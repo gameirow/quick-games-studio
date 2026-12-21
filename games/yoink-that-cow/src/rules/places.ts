@@ -60,3 +60,14 @@ export interface Pick { id: PlaceId; here: boolean; locked: boolean; /** Open bu
 export const picks = (place: string, caught: number, best: Record<string, number>): Pick[] =>
   playable().map((id) => { const here = id === place, locked = !isOpen(id, caught); return { id, here, locked, dot: !here && !locked && id !== 'farm' && best[id] === undefined }; });
 export const lockNote = (id: PlaceId, caught: number): string => `${ICON[id]} ${NAME[id]} opens at ${OPEN[id]} right animals (you have ${caught})`;
+
+/** Display names & icons for all 16 wanted species (plus bonus discovery reward). */
+export const SPECIES_INFO: Partial<Record<Kind, [string, string]>> = {
+  chicken: ['🐔', 'Chicken'], pig: ['🐷', 'Pig'], cow: ['🐄', 'Cow'], giraffe: ['🦒', 'Giraffe'],
+  penguin: ['🐧', 'Penguin'], seal: ['🦭', 'Seal'], reindeer: ['🦌', 'Reindeer'],
+  ostrich: ['🦩', 'Ostrich'], zebra: ['🦓', 'Zebra'], elephant: ['🐘', 'Elephant'],
+  babydino: ['🦖', 'Baby Dino'], trike: ['🦕', 'Triceratops'], longneck: ['🦕', 'Longneck'],
+  toad: ['🐸', 'Toad'], bat: ['🦇', 'Bat'], gator: ['🐊', 'Gator'],
+};
+export const SPECIES_TOTAL = Object.keys(SPECIES_INFO).length;
+export const NEW_SPECIES_BONUS = 50;
