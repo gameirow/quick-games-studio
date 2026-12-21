@@ -48,7 +48,7 @@ export function recordGhosts(order: OrderDef, track: TrackWorld) {
         const steer = drift && p.isDrifting
           ? p.driftDir*(into > 0.75 ? 1 : into < 0.3 ? -1 : 0)
           : need > 0.15 ? Math.sign(req) : 0;
-        const nitro = rank === 'platinum' && attack > 0 && p.nitro > 45 && p.speed < 30 + 3*attack && need < 0.22 && Math.abs(cross)<0.07;
+        const nitro = (rank === 'gold' || rank === 'platinum') && attack > 0 && p.nitro > (rank === 'platinum' ? 40 : 60) && p.speed < 30 + 3*attack && need < 0.22 && Math.abs(cross)<0.07;
         p.step(1/60,{left:steer>0,right:steer<0,drift,brake,nitro},track,traffic as never,car,cargo,levels,order,{});
         maxLat = Math.max(maxLat,Math.abs(p.lateral));
         frames.push(pose(p,length));
