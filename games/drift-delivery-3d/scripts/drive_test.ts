@@ -3,7 +3,9 @@
  * like a decent player (drifts into bends, straightens out on the exit), and reports where it hits
  * the walls. Includes bridge jumps. No traffic or pickups.
  *
- *   node scripts/drive_test.mjs              assist on (the game's default)
+ *   node scripts/drive_test.mjs              drift on tight turns
+ *   node scripts/drive_test.mjs --grip-only  steer without drift or brakes
+ *   node scripts/drive_test.mjs --brake-only brake instead of drifting
  *   node scripts/drive_test.mjs --no-assist  the car's own steering only
  *   node scripts/drive_test.mjs --cargo=cake every map with this cargo instead of its own
  *   node scripts/drive_test.mjs --sloppy     a careless driver who swerves side to side
@@ -117,6 +119,8 @@ const wrap = (a: number) => {
 };
 
 const assist = !process.argv.includes('--no-assist');
+const brakeOnly = process.argv.includes('--brake-only');
+const gripOnly = process.argv.includes('--grip-only');
 const sloppy = process.argv.includes('--sloppy');
 const cargoArg = process.argv.find((a) => a.startsWith('--cargo='))?.slice(8) as keyof typeof CARGOS | undefined;
 const hz = Number(process.argv.find((a) => a.startsWith('--hz='))?.slice(5) ?? 60);
@@ -211,8 +215,10 @@ for (const order of ORDERS) {
     const target = track.sampleAtS(p.trackS + lookM).pos;
     const ang = wrap(Math.atan2(target.x - p.x, target.z - p.z) - p.travelYaw);
     const req = (2 * p.speed * Math.sin(ang)) / lookM; // yaw rate needed, rad/s, + = left
-    if (Math.abs(req) > 0.8) input.drift = true;
-    else if (Math.abs(req) < 0.45) input.drift = false;
+    if (Math.abs(req) > 0.55) input.drift = true;
+    else if (Math.abs(req) < 0.38) input.drift = false;
+    if (gripOnly || brakeOnly) input.drift = false;
+    if (brakeOnly) input.brake = Math.abs(req) > 0.46;
     if (input.drift && p.isDrifting) {
       const into = req * p.driftDir;
       const inside = into > 0.75;
@@ -244,6 +250,7 @@ for (const order of ORDERS) {
       if (time - lastHit > 0.7) hits.push(`${Math.round((travelled / track.totalLength) * 100)}%`);
       lastHit = time;
     }
+    if (p.cornerAssist > 0 && !input.drift) throw new Error('Unexpected grip steering assist');
     if (p.cornerAssist > 0) assistFrames++;
     if (!p.finished) lowestStability = Math.min(lowestStability, p.stability);
     if (time > 5) slowest = Math.min(slowest, p.speed);

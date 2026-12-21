@@ -10,8 +10,9 @@
  */
 
 import * as THREE from 'three';
+import { buildCourseScenery, mountainSky, roadDetail } from './courseScenery';
 import { makeBridgeJump, jumpHeight, RAMP_LENGTH, RAMP_HEIGHT } from './bridgeJump';
-import { DISTRICT_THEMES, getZoneAt, type DistrictId, type OrderDef } from './config';
+import { courseTheme, getZoneAt, type DistrictId, type OrderDef } from './config';
 import { makeHoloChevronTexture, makeToonMat, makeTrafficConeTexture } from './toon';
 
 export interface TrackSample {
@@ -356,6 +357,7 @@ export class TrackWorld {
   private readonly dummy = new THREE.Object3D();
   private readonly finishRings: THREE.Mesh[] = [];
   private readonly skyCylinder: THREE.Mesh;
+  private readonly scenery: ReturnType<typeof buildCourseScenery>;
   private readonly waterTex: THREE.Texture;
   private ferrisWheelRotor: THREE.Group | null = null;
   private boostPadTex: THREE.CanvasTexture | null = null;
@@ -398,9 +400,9 @@ export class TrackWorld {
     }
 
     // 2. Vast Shimmering Bay Water tinted to each Japanese District's weather & time of day!
-    const theme = DISTRICT_THEMES[order.district];
+    const theme = courseTheme(order);
     const waterGeo = new THREE.PlaneGeometry(4200, 4200);
-    const waterMat = new THREE.MeshLambertMaterial({ map: textures.water, color: theme.waterTint });
+    const waterMat = new THREE.MeshLambertMaterial({ map: order.id === 12 ? null : textures.water, color: theme.waterTint });
     const waterMesh = new THREE.Mesh(waterGeo, waterMat);
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.position.y = -4.5; // Bridges soar 4.5m above the shimmering bay!
@@ -410,15 +412,21 @@ export class TrackWorld {
     // 3. 360° Painted Horizon Panorama Cylinder sized cleanly inside camera.far (never clips on lowDetail!)
     const skyRadius = 385;
     const skyGeo = new THREE.CylinderGeometry(skyRadius, skyRadius, 230, 40, 1, true);
+    const peaks = order.id === 9 || order.id === 12 ? mountainSky(order.id === 12) : null;
+    if (peaks) this.disposables.push(peaks);
     const skyMat = new THREE.MeshBasicMaterial({
-      map: textures.skyline,
-      color: theme.skyTint,
+      map: peaks ?? textures.skyline,
+      color: peaks ? 0xffffff : theme.skyTint,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false,
     });
     this.skyCylinder = new THREE.Mesh(skyGeo, skyMat);
-    this.skyCylinder.position.y = 84;
+    this.skyCylinder.position.y = lowDetail ? 84 * 0.68 : 84;
+    if (peaks) {
+      const start = this.samples[0].tangent;
+      this.skyCylinder.rotation.y = Math.atan2(-start.x, -start.z);
+    }
     this.skyCylinder.renderOrder = -10;
     this.group.add(this.skyCylinder);
     this.disposables.push(skyGeo, skyMat);
@@ -435,12 +443,16 @@ export class TrackWorld {
     // 4. Road, 3D Red-and-White Apex Curbs (1 draw call!), Land/Water Decking, Crosswalks, Guardrails & Chevrons
     this.buildRoadAndLandMasses(order, textures);
     this.buildApexCurbs();
-    this.buildCrosswalks(order);
+    if (![6, 8, 9, 10, 12].includes(order.id)) this.buildCrosswalks(order);
     this.buildGuardrailsAndChevrons(order);
 
     // 5. Multi-Zone City Architecture + Iconic District Landmarks
-    this.buildMultiZoneWorld(order, textures, rng, lowDetail);
-    this.buildDistrictLandmarks(order, rng, lowDetail);
+    if (![6, 8, 9, 12].includes(order.id)) {
+      this.buildMultiZoneWorld(order, textures, rng, lowDetail);
+      this.buildDistrictLandmarks(order, rng, lowDetail);
+    }
+    this.scenery = buildCourseScenery(this, order, lowDetail, makeRng(397 * order.id));
+    this.disposables.push(this.scenery);
 
     // 6. Ramps, Boost Pads, Collectible Nitro Canisters, Crates/Cones, Coins & Start/Finish Gantry!
     this.buildRampsAndBoosts(order);
@@ -450,6 +462,7 @@ export class TrackWorld {
 
   public setLowDetail(low: boolean): void {
     this.skyCylinder.scale.setScalar(low ? 0.68 : 1.0);
+    this.skyCylinder.position.y = 84 * this.skyCylinder.scale.y;
   }
 
   /**
@@ -600,12 +613,20 @@ export class TrackWorld {
     roadGeo.setAttribute('uv', new THREE.BufferAttribute(roadUvs, 2));
     roadGeo.setIndex(roadIdx);
 
-    const theme = DISTRICT_THEMES[order.district];
+    const theme = courseTheme(order);
     const roadMat = new THREE.MeshLambertMaterial({ map: textures.road, color: theme.roadTint });
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
     this.group.add(roadMesh);
     this.disposables.push(roadGeo, roadMat);
+    const detail = roadDetail(order.id);
+    if (detail) {
+      const paint = new THREE.MeshBasicMaterial({
+        map: detail, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      });
+      this.group.add(new THREE.Mesh(roadGeo, paint));
+      this.disposables.push(detail, paint);
+    }
 
     // 1. Raised narrow stone sidewalks — both sides merged into 1 single draw call!
     const swWidth = 5.0;
@@ -705,14 +726,18 @@ export class TrackWorld {
       this.disposables.push(m.geometry, mat);
     };
 
-    addSlabMesh(plazaGeos, new THREE.MeshLambertMaterial({ map: textures.plaza }));
-    addSlabMesh(grassGeos, new THREE.MeshLambertMaterial({ map: textures.grass }));
+    const snow = order.id === 12;
+    addSlabMesh(plazaGeos, new THREE.MeshLambertMaterial({
+      map: snow ? null : order.id === 9 ? textures.grass : textures.plaza,
+      color: snow ? 0xe9f6ff : order.id === 8 ? 0x999fa6 : 0xffffff,
+    }));
+    addSlabMesh(grassGeos, new THREE.MeshLambertMaterial({ map: snow ? null : textures.grass }));
     addSlabMesh(bridgeDeckGeos, new THREE.MeshLambertMaterial({ color: 0x5b5868 }));
   }
 
   private buildCrosswalks(order: OrderDef): void {
     const stripeGeos: THREE.BufferGeometry[] = [];
-    const isShibuya = order.district === 'shibuya';
+    const isShibuya = order.id === 5;
     const startS = isShibuya ? 28 : 48;
     const stepS = isShibuya ? 85 : 115;
 
@@ -857,9 +882,13 @@ export class TrackWorld {
       this.chevronInst = inst;
     }
 
+    const railColor: Record<number, number> = {
+      2: 0x8895bd, 3: 0x46bad2, 4: 0x8e4230, 5: 0xa656cc, 6: 0x2251ab, 7: 0xff83ce,
+      8: 0xe8a126, 9: 0x665542, 10: 0x1bbace, 11: 0xfff1cb, 12: 0x508ed2,
+    };
     const railMerged = mergeColoredGeometries([
-      { geos: railGeos, hex: 0xd4ccd6 },
-      { geos: bridgeRailGeos, hex: 0xe0483e },
+      { geos: railGeos, hex: railColor[order.id] ?? 0xd4ccd6 },
+      { geos: bridgeRailGeos, hex: railColor[order.id] ?? 0xe0483e },
       { geos: postGeos, hex: 0x52495c },
     ]);
     if (railMerged) {
@@ -931,7 +960,7 @@ export class TrackWorld {
       const span = this.halfWidth + 1.4;
 
       // Iconic tall twin suspension bridge tower every ~90m!
-      if (s - lastBridgeTowerS >= 88) {
+      if (![2, 4, 7, 10, 11].includes(order.id) && s - lastBridgeTowerS >= 88) {
         lastBridgeTowerS = s;
         for (const side of [-1, 1]) {
           const px = smp.pos.x + smp.right.x * side * span;
@@ -1103,7 +1132,7 @@ export class TrackWorld {
         if (isClearOfRoad(tx, tz, 0.8)) treePositions.push(new THREE.Vector3(tx, 0, tz));
 
         // Properly oriented Red Shinto Torii Gate facing the street cleanly (with double crossbeams)!
-        if (Math.floor(s) % 84 < 12) {
+        if (order.id !== 11 && Math.floor(s) % 84 < 12) {
           const gx = smp.pos.x - smp.right.x * (this.halfWidth + 6.2);
           const gz = smp.pos.z - smp.right.z * (this.halfWidth + 6.2);
           if (isClearOfRoad(gx, gz, 1.8)) {
@@ -1344,7 +1373,7 @@ export class TrackWorld {
       this.disposables.push(merged, mat);
     };
 
-    const theme = DISTRICT_THEMES[order.district];
+    const theme = courseTheme(order);
     const makeFacadeMat = (tex: THREE.Texture): THREE.Material =>
       theme.nightGlow ? new THREE.MeshBasicMaterial({ map: tex }) : makeToonMat({ map: tex });
 
@@ -1747,13 +1776,13 @@ export class TrackWorld {
       return;
     }
 
-    if (order.district === 'akihabara' || order.district === 'shibuya') {
+    if (order.id === 2 || order.id === 5) {
       // Electric Vertical Street-Side Neon Columns + Overhead Neon District Arches!
       const cyanGeos: THREE.BufferGeometry[] = [];
       const magentaGeos: THREE.BufferGeometry[] = [];
       const goldGeos: THREE.BufferGeometry[] = [];
       const gantryFrameGeos: THREE.BufferGeometry[] = [];
-      const isShibuya = order.district === 'shibuya';
+      const isShibuya = order.id === 5;
 
       for (let s = 18; s < this.totalLength - 24; s += 26) {
         const smp = this.sampleAtS(s);
@@ -2645,6 +2674,7 @@ export class TrackWorld {
   }
 
   public update(dt: number, elapsed: number, camX: number, camZ: number): void {
+    this.scenery.update(elapsed);
     this.skyCylinder.position.x = camX;
     this.skyCylinder.position.z = camZ;
 

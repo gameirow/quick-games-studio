@@ -16,7 +16,7 @@ import { OnlineLeaderboard } from '../../../shared/leaderboard';
 import { claimDailyBonus } from '../../../shared/dailyBonus';
 import {
   CARGOS,
-  DISTRICT_THEMES,
+  courseTheme,
   ENDLESS_ORDER,
   ENDLESS_UNLOCK_ORDER,
   ORDERS,
@@ -552,7 +552,7 @@ function stepGradualTutorial(dt: number): void {
       total: 4,
       keys: [{ label: driftKey, tone: 'accent' }, { label: touch ? '◀ ▶' : 'A/D' }],
       title: 'Drift Big Curves',
-      desc: `Hold ${driftKey} through a corner, release to boost.`,
+      desc: `Tight turns need ${driftKey} + steer or ${touch ? 'BRAKE' : 'S / ↓ to brake'}. Release drift to boost.`,
     },
     3: {
       step: 3,
@@ -626,7 +626,7 @@ function rebuildTruckRig(): void {
 }
 
 function applyDistrictAtmosphere(order: OrderDef): void {
-  const th = DISTRICT_THEMES[order.district];
+  const th = courseTheme(order);
   streetBgColor.setHex(th.skyColor);
   streetFog.color.setHex(th.fogColor);
   // Tighten fog for closed-loop circuits so far-side road legs cull cleanly with minimal overdraw!

@@ -73,9 +73,8 @@ export interface UpgradeLevels {
 const AIR_STEER = 0.55;
 
 /**
- * Corner assist: when the road ahead bends tighter than the car can turn at this speed, and the
- * player is steering (or drifting) into that bend, let the car turn up to this rate (rad/s) and
- * ease the speed down a little so the corner is makeable instead of a wall scrape.
+ * Only an active drift gets extra turn rate and a speed cap on tight bends.
+ * Braking restores low-speed steering without aiming the car at the road.
  */
 const CORNER_ASSIST_MAX_RATE = 2.3;
 /** Never slow the car below this share of its top speed for the assist. */
@@ -194,6 +193,7 @@ export class DriftPhysics {
     this.slipAngle = 0;
     this.speed = 0;
     this.steerSmooth = 0;
+    this.cornerAssist = 0;
     this.bodyRoll = 0;
 
     this.isDrifting = false;
@@ -531,7 +531,8 @@ export class DriftPhysics {
       this.driftTier = 0;
 
       // Smooth, predictable grip steering for straights & traffic weaving
-      turnRate = this.steerSmooth * (this.airborn ? AIR_STEER : 0.78) * handling;
+      const gripRate = THREE.MathUtils.lerp(0.78, 0.52, THREE.MathUtils.smoothstep(this.speed, 15, 28));
+      turnRate = this.steerSmooth * (this.airborn ? AIR_STEER : gripRate) * handling;
       this.slipAngle = THREE.MathUtils.lerp(this.slipAngle, this.steerSmooth * 0.05, Math.min(1, dt * 11));
     }
 
@@ -539,7 +540,7 @@ export class DriftPhysics {
     // player's own line (eased a little toward the middle), so it never cuts into the inside wall.
     let cornerSpeedCap = Infinity;
     this.cornerAssist = 0;
-    if (this.cornerAssistEnabled && !this.airborn && this.speed > 8) {
+    if (this.isDrifting && this.cornerAssistEnabled && !this.airborn && this.speed > 8) {
       const look = Math.min(28, 12 + this.speed * 0.32);
       const ahead = track.sampleAtS(this.trackS + look);
       const aimLat = this.lateral * 0.7;
@@ -549,10 +550,8 @@ export class DriftPhysics {
       const alpha = wrapAngle(Math.atan2(dx, dz) - this.travelYaw);
       const need = (2 * this.speed * Math.sin(alpha)) / dist; // rad/s, + = left
       const dir = Math.sign(need);
-      const natural = (this.isDrifting ? 1.18 : 0.78) * handling;
-      const intoCorner = this.isDrifting
-        ? this.driftDir === dir && this.steerSmooth * this.driftDir > -0.25
-        : this.steerSmooth * dir > 0.3;
+      const natural = 1.18 * handling;
+      const intoCorner = this.driftDir === dir && this.steerSmooth * this.driftDir > -0.25;
       if (intoCorner && Math.abs(need) > natural * 0.85 && Math.abs(need) > turnRate * dir) {
         const maxAssistRate = CORNER_ASSIST_MAX_RATE * Math.max(1, this.speed / 28);
         turnRate = dir * Math.min(Math.abs(need), maxAssistRate);

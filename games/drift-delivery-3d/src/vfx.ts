@@ -167,13 +167,16 @@ export class DriftVFX {
 
   public setLowDetail(low: boolean): void {
     this.lowDetail = low;
-    this.petalMesh.visible = !low || this.weather === 'rain';
+    this.petalMesh.visible = !low || this.weather === 'rain' || this.weather === 'snow';
   }
 
   public setWeather(weather: WeatherKind): void {
     this.weather = weather;
-    this.petalMesh.visible = !this.lowDetail || weather === 'rain';
-    if (weather === 'sakura') {
+    this.petalMesh.visible = !this.lowDetail || weather === 'rain' || weather === 'snow';
+    if (weather === 'snow') {
+      this.petalMat.color.setHex(0xffffff);
+      this.petalMat.opacity = 0.98;
+    } else if (weather === 'sakura') {
       this.petalMat.color.setHex(0xffb7cc);
       this.petalMat.opacity = 0.92;
     } else if (weather === 'rain') {
@@ -589,7 +592,7 @@ export class DriftVFX {
           this.dummy.scale.setScalar(0.65 + 0.35 * Math.sin(elapsed * 4 + pt.phase));
         } else {
           // Sakura petals, Kyoto autumn maple leaves, or sunny coastal sparkles
-          const fallSpd = isLeaves ? 1.85 : isSunny ? 0.55 : 1.25;
+          const fallSpd = this.weather === 'snow' ? 2.7 : isLeaves ? 1.85 : isSunny ? 0.55 : 1.25;
           const sway = isLeaves ? 3.8 : isSunny ? 1.5 : 2.4;
           pt.y -= dt * (fallSpd * pt.speed);
           pt.x += Math.sin(elapsed * 1.4 + pt.phase) * dt * sway;
@@ -601,7 +604,7 @@ export class DriftVFX {
           }
           this.dummy.position.set(pt.x, pt.y, pt.z);
           this.dummy.rotation.set(elapsed * 2.2 + pt.phase, elapsed * 1.6, pt.phase);
-          this.dummy.scale.setScalar(isLeaves ? 1.35 : isSunny ? 0.65 : 1.0);
+          this.dummy.scale.setScalar(this.weather === 'snow' ? 0.72 : isLeaves ? 1.35 : isSunny ? 0.65 : 1.0);
         }
         this.dummy.updateMatrix();
         this.petalMesh.setMatrixAt(i, this.dummy.matrix);

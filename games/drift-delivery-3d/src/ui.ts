@@ -8,7 +8,7 @@
 
 import {
   CARGOS,
-  DISTRICT_THEMES,
+  courseTheme,
   ORDERS,
   PAINT_LIVERIES,
   UPGRADES,
@@ -424,6 +424,7 @@ export class GameUI {
         </div>
         <div class="touch-right">
           <button class="touch-nitro" id="t-nitro" aria-label="Nitro Boost">⚡ NITRO</button>
+          <button class="touch-brake" id="t-brake">BRAKE</button>
           <button class="touch-drift primary" id="t-drift" aria-label="Drift">DRIFT</button>
         </div>
       </div>
@@ -478,6 +479,7 @@ export class GameUI {
     };
     bindHold('#t-left', 'left');
     bindHold('#t-right', 'right');
+    bindHold('#t-brake', 'brake');
     bindHold('#t-drift', 'drift');
     bindHold('#t-nitro', 'nitro');
   }
@@ -570,7 +572,7 @@ export class GameUI {
     const order = ORDERS.find((o) => o.id === save.currentOrder) ?? ORDERS[0];
     const isEndlessSelected = Boolean(order.isEndless);
     const cargo = CARGOS[order.cargoId];
-    const theme = DISTRICT_THEMES[order.district];
+    const theme = courseTheme(order);
     const daily = getDailyBonusStatus({ dailyStreak: save.dailyStreak, lastDailyClaim: save.lastDailyClaim });
     const veh = VEHICLES.find((v) => v.id === save.selectedVehicle) ?? VEHICLES[0];
 
@@ -867,7 +869,7 @@ export class GameUI {
         {
           eyebrow: '02 / 04 · ARCADE DRIFT · ドリフト',
           title: 'HOLD SPACE TO DRIFT CORNERS',
-          desc: 'Hold SPACE while steering into corners to kick the tail out! Charge Blue → Orange → Gold sparks, then release SPACE for a huge Turbo Boost!',
+          desc: 'Tight turns need a drift or early braking (S / ↓). Steer and hold SPACE to drift, then release for a Turbo Boost!',
         },
         {
           eyebrow: '03 / 04 · NITRO & CARGO · ニトロ',
