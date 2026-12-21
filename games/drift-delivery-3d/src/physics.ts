@@ -393,8 +393,8 @@ export class DriftPhysics {
     this.runTime += dt;
 
     const mapSpeed = order.speedScale ?? 1;
-    const baseTopSpeed = vehicle.topSpeed * (1 + upgrades.engine * 0.05) * mapSpeed;
-    const boostAdd = (13.5 + upgrades.engine * 1.4) * mapSpeed;
+    const baseTopSpeed = vehicle.topSpeed * (1 + upgrades.engine * 0.03) * mapSpeed;
+    const boostAdd = (12.5 + upgrades.engine * 0.65) * mapSpeed;
     // Keep handling bonus crisp & controllable (capped so upgraded fast cars never turn twitchy!)
     const handling = Math.min(1.18, 0.92 + (vehicle.handling - 1.0) * 0.45 + upgrades.tires * 0.025);
     const chargeSpeed = 1 + upgrades.tires * 0.09;
@@ -566,13 +566,14 @@ export class DriftPhysics {
     this.travelYaw = wrapAngle(this.travelYaw + turnRate * dt);
     this.heading = wrapAngle(this.travelYaw + this.slipAngle);
 
-    // Momentum-preserving Arcade Speed (drifting carries extra flow speed!)
-    const nitroAdd = this.isUsingNitro ? (15.5 + upgrades.engine * 1.2) * mapSpeed : 0;
+    // Momentum-preserving Arcade Speed (drifting carries extra flow speed, capped so maxed supercars stay human-playable!)
+    const nitroAdd = this.isUsingNitro ? (14.0 + upgrades.engine * 0.65) * mapSpeed : 0;
     const turboAdd = this.boostTimer > 0 ? this.boostStrength : 0;
-    const driftFlowBonus = this.isDrifting ? 2.8 : 0;
+    const driftFlowBonus = this.isDrifting ? 2.4 : 0;
+    const maxPlayableSpd = 70 * mapSpeed;
     const targetSpd = input.brake
       ? baseTopSpeed * 0.35
-      : Math.min(cornerSpeedCap, baseTopSpeed + Math.max(turboAdd, nitroAdd) + driftFlowBonus);
+      : Math.min(cornerSpeedCap, maxPlayableSpd, baseTopSpeed + Math.max(turboAdd, nitroAdd) + driftFlowBonus);
     const accel = this.isUsingNitro || this.boostTimer > 0 ? 48 : input.brake ? 42 : 24 + upgrades.engine * 1.6;
 
     if (this.speed < targetSpd) this.speed = Math.min(targetSpd, this.speed + accel * dt);

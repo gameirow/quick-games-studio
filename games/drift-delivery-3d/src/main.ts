@@ -59,7 +59,8 @@ function detectWeakHardware(): boolean {
   if (forcedQuality === 'high') return false;
   const cores = navigator.hardwareConcurrency || 8;
   const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
+  const isIpad = /Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent) || isIpad;
   return cores <= 4 || mem <= 4 || mobileUa;
 }
 
@@ -1242,12 +1243,20 @@ window.addEventListener('keyup', (e) => setKey(e.code, false));
 window.addEventListener('blur', () => clearInput());
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+const handleResize = () => {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(w, h);
   updateGarageBackdropAspect();
   ui.refreshTouchVisibility();
+};
+window.addEventListener('resize', handleResize);
+window.visualViewport?.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => {
+  handleResize();
+  window.setTimeout(handleResize, 160);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -1707,7 +1716,7 @@ function animate(now: number): void {
     }
 
     const curZone = getZoneAt(activeOrder, physics.progress);
-    const curBaseTop = getVehicleDef().topSpeed * (1 + save.upgrades.engine * 0.05);
+    const curBaseTop = getVehicleDef().topSpeed * (1 + save.upgrades.engine * 0.03);
     audio.updateDriving({
       speed: physics.speed,
       baseTopSpeed: curBaseTop,
