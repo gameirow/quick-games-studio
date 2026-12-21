@@ -12,7 +12,7 @@ const FACE: Record<Kind, number> = { giraffe: 1, cow: 0.84, pig: 0.65, chicken: 
 export interface RigSource { kind: Kind; scene: THREE.Object3D; material: THREE.MeshLambertMaterial }
 
 const gltfLoader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
-const isCoarse = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const isCoarse = () => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 export async function loadModel(name: string): Promise<{ scene: THREE.Object3D; material: THREE.MeshLambertMaterial }> {
   const [gltf, map] = await Promise.all([gltfLoader.loadAsync(`./art/${name}.glb`), texLoader.loadAsync(`./art/${name}.webp`)]);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = isCoarse() ? 1 : 4; return { scene: gltf.scene, material: new THREE.MeshLambertMaterial({ map, vertexColors: true }) };

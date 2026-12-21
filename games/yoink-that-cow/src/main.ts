@@ -32,8 +32,22 @@ async function start(): Promise<void> {
   portalSdk.loadingStart(); let paused = false, tabHidden = document.hidden, adMuted = false, setMuted = false; const muting = () => mute(adMuted || setMuted);
   let syncGameplay = () => {};
   const portal = portalSdk.init({ onPause: () => { paused = true; syncGameplay(); }, onResume: () => { paused = false; last = performance.now(); syncGameplay(); }, onMute: (m) => { adMuted = m; muting(); } }).catch(() => 'standalone');
-  const mobile = matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-  const canvas = document.getElementById('c') as HTMLCanvasElement, renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const iPad = navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent);
+  const mobile = matchMedia('(pointer: coarse)').matches || iPad || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  const canvas = document.getElementById('c') as HTMLCanvasElement;
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+  } catch {
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); } catch {
+      const hint = document.getElementById('hint');
+      if (hint) { hint.textContent = 'WebGL is disabled or unavailable in this browser.'; hint.style.bottom = '45%'; }
+      document.getElementById('hud')?.remove();
+      portalSdk.loadingFinished();
+      return;
+    }
+  }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 700); camera.position.copy(EYE); camera.rotation.order = 'YXZ'; scene.add(camera);
   const [gunP, rigsP, picksP] = [Gun.load(scene, camera), Promise.all([...new Set([...KINDS, ...kinds(loadGame().place as PlaceId)])].filter((k) => k !== 'alien').map(loadRig)), PickupsView.load(scene)];
   await portal; useCrazyGamesData([KEY]);
@@ -43,9 +57,11 @@ async function start(): Promise<void> {
   const loading = new Map<Kind, Promise<void>>(), load = (k: Kind) => { let p = loading.get(k); if (!p) { p = loadRig(k).then((q) => { src.push(q); hud.addFaces(portraits(renderer, [q])); }, (e) => { loading.delete(k); throw e; }); loading.set(k, p); } return p; };
   const need = (ks: Kind[]): Promise<void> => Promise.all(ks.filter((k) => !src.some((q) => q.kind === k)).map(load)).then(() => {});
   portalMute((on) => { setMuted = on; muting(); });
-  let sharp: number = mobile ? QUALITY.mobileSharp : QUALITY.sharp;
+  let sharp: number = mobile ? QUALITY.mobileSharp : QUALITY.sharp, orientTimer = 0;
   function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-  addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
+  addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize);
+  addEventListener('orientationchange', () => { resize(); clearTimeout(orientTimer); orientTimer = window.setTimeout(resize, 250); });
+  resize();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; syncGameplay(); });
   canvas.addEventListener('webglcontextrestored', () => { paused = false; last = performance.now(); resize(); syncGameplay(); });
   const quality = new Quality([
@@ -68,7 +84,12 @@ async function start(): Promise<void> {
     if (tabHidden) aim.cancel(); else last = performance.now();
     syncGameplay();
   });
+  addEventListener('pagehide', () => { suspend(true); aim.cancel(); });
+  addEventListener('pageshow', () => { if (!document.hidden) { suspend(false); last = performance.now(); resize(); } });
+  addEventListener('focus', () => { if (!document.hidden && !paused) suspend(false); });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
   const syncAudio = () => { setSfx(game.save.sound); hud.audioState(game.save.sound, game.save.music); };
   syncAudio();
   const setUserPause = (on: boolean) => {
@@ -105,7 +126,7 @@ async function start(): Promise<void> {
   /** The portal hears when play starts and stops: results, pause, workshop and hidden tabs are stops. */
   const signal = () => { const s = game.rules.state; if (s === was) return; was = s; syncGameplay(); };
   // a hidden tab draws no frames, and one frame never counts for more than 0.05 s: coming back costs the player nothing
-  renderer.setAnimationLoop((now) => { const real = (now - last) / 1000; last = now; if (manual || paused || userPaused || tabHidden) { music(false, game.rules.clock); ambience(!manual && !paused && !tabHidden && game.save.music); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); const run = game.rules.state === 'run'; music(game.save.music && run, game.rules.clock); ambience(game.save.music && !run); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
+  renderer.setAnimationLoop((now) => { const real = Math.max(0, (now - last) / 1000); last = now; if (manual || paused || userPaused || tabHidden) { music(false, game.rules.clock); ambience(!manual && !paused && !tabHidden && game.save.music); return; } quality.frame(real); tick(Math.min(0.05, real)); signal(); const run = game.rules.state === 'run'; music(game.save.music && run, game.rules.clock); ambience(game.save.music && !run); if (shop.isOpen) { shop.update(Math.min(0.05, real)); shop.render(renderer); } else draw(); });
   // the gun is loaded from the first frame, so play starts now: CrazyGames counts load time up to here
   requestAnimationFrame(() => { portalSdk.loadingFinished(); syncGameplay(); });
   if (import.meta.env.DEV) Object.assign(window, { __t: {

@@ -81,14 +81,14 @@ export class Workshop {
   private draw(): void {
     const s = this.save; $('shopCash').textContent = money(this.cash);
     $('tabs').innerHTML = TABS.map(([t, label]) => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${label}</button>`).join('');
-    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); if (this.tab !== 'gun') { setGun(this.save.gun); void this.show(this.save.gun); } else if (READY.includes(this.pick.id as GunId)) void this.show(this.pick.id as GunId); this.dressUp(); this.draw(); }));
+    $('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { (b as HTMLElement).blur(); this.tab = b.dataset.tab as Tab; this.pick = list(this.tab).find((i) => this.worn(i)) ?? list(this.tab)[0]; play('clack'); if (this.tab !== 'gun') { setGun(this.save.gun); void this.show(this.save.gun); } else if (READY.includes(this.pick.id as GunId)) void this.show(this.pick.id as GunId); this.dressUp(); this.draw(); }));
     const items = list(this.tab);
     $('items').innerHTML = items.map((it, i) => {
       const ready = it.tab !== 'gun' || READY.includes(it.id), p = price(s, it), on = this.worn(it), mine = it.tab === this.pick.tab && it.id === this.pick.id;
       const tag = !ready ? '?' : it.tab === 'upgrade' ? `<span class="pips">${'●'.repeat(s.levels[it.id])}${'○'.repeat(MAX_LEVEL - s.levels[it.id])}</span>` : on ? '✓' : p === null ? 'Yours' : money(p);
       return `<button data-i="${i}" class="${mine ? 'pick' : ''} ${on ? 'worn' : ''} ${ready ? '' : 'soon'}"><b>${ready ? info(it).name : '?'}</b><small>${tag}</small></button>`;
     }).join('');
-    $('items').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.pick = items[+b.dataset.i!]; play('clack', 1.2); if (this.pick.tab === 'gun') { const id = this.pick.id; if (READY.includes(id)) { void this.show(id); this.fire(id); } } else this.dressUp(); this.draw(); }));
+    $('items').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { (b as HTMLElement).blur(); this.pick = items[+b.dataset.i!]; play('clack', 1.2); if (this.pick.tab === 'gun') { const id = this.pick.id; if (READY.includes(id)) { void this.show(id); this.fire(id); } } else this.dressUp(); this.draw(); }));
     const it = this.pick, ready = it.tab !== 'gun' || READY.includes(it.id), p = price(s, it), b = $('buy') as HTMLButtonElement, d = info(it);
     $('itemName').textContent = ready ? d.name : '?'; $('itemLine').textContent = ready ? d.line : 'Coming soon';
     b.className = ''; b.disabled = false;

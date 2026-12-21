@@ -380,7 +380,7 @@ export function mute(on: boolean) { muted = on; if (master && ctx) master.gain.s
 export function suspend(on: boolean) {
   if (!ctx) return;
   if (on) { if (ctx.state === 'running') void ctx.suspend().catch(() => {}); }
-  else if (ctx.state === 'suspended') { void ctx.resume().catch(() => {}); }
+  else if (ctx.state !== 'running') { wakeSession(); void ctx.resume().catch(() => {}); }
 }
 /** Player's own sound-effects toggle (separate from music and portal mute). */
 export function setSfx(on: boolean) { sfxOn = on; }
