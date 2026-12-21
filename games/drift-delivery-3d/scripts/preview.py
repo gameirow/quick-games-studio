@@ -27,11 +27,12 @@ SHAPES = {
 # name: map, truck, paint, where on the lap ('jump' = the bridge jump at that fraction, 'bend' = the
 # tightest bend in that range), seconds of run-up before it, seconds filmed
 SHOTS = {
-    'bay-jump': (1, 'kei', 'sunset', ('jump', 0.584), 1.5, 3.6),
-    'kyoto-bend': (4, 'kei', 'matcha', ('bend', 0.25, 0.75), 1.3, 3.2),
-    'harajuku-bend': (7, 'van', 'sunset', ('bend', 0.3, 0.85), 1.3, 3.2),
-    'odaiba-bend': (3, 'kei', 'sakura', ('bend', 0.2, 0.8), 1.2, 3.0),
-    'hakone-bend': (9, 'kei', 'gold', ('bend', 0.15, 0.85), 1.3, 3.6),
+    'bay-jump': (1, 'kei', 'sunset', ('jump', 0.584), 1.4, 3.3),
+    'odaiba-bend': (3, 'kei', 'sakura', ('bend', 0.2, 0.8), 1.3, 3.0),
+    'harajuku-bend': (7, 'van', 'sunset', ('bend', 0.3, 0.85), 1.3, 3.0),
+    'ginza-bend': (10, 'buggy', 'gold', ('bend', 0.15, 0.85), 1.3, 3.0),
+    'kyoto-bend': (4, 'scooter', 'matcha', ('bend', 0.25, 0.75), 1.3, 3.0),
+    'fuji-jump': (12, 'pickup', 'sunset', ('jump', 0.420), 1.4, 3.3),
 }
 SAVE_KEY = 'qgs_drift_delivery_3d_v3'
 INIT = """(() => {
@@ -73,11 +74,21 @@ def film(shape, names):
             frac = where[1] if where[0] == 'jump' else pg.evaluate(f'__DRIFT_PERF__.sharpestBend({where[1]}, {where[2]})')
             info = pg.evaluate(f'__DRIFT_PERF__.placeAt({frac}, {lead})')
             pg.clock.run_for(100)
+            drift_frames = 0
+            max_tier = 0
+            nitro_frames = 0
             for i in range(int(secs * FPS)):
                 pg.clock.run_for(1000 / FPS)
+                st = pg.evaluate('(() => { const p = __DRIFT_PERF__.getPhysics(); return [p.isDrifting, p.driftTier, p.isUsingNitro]; })()')
+                if st[0]:
+                    drift_frames += 1
+                if st[1] > max_tier:
+                    max_tier = st[1]
+                if st[2]:
+                    nitro_frames += 1
                 pg.screenshot(path=str(out / f'f{i:05d}.jpg'), type='jpeg', quality=93)
-            end = pg.evaluate('(() => { const p = __DRIFT_PERF__.getPhysics(); return { boxes: p.cargoRemaining, hp: Math.round(p.hp), crashed: p.cargoSpilled || p.truckExploded }; })()')
-            print(f'{shape} {name}: map {order} at {frac:.3f} start {info} end {end}')
+            end = pg.evaluate('(() => { const p = __DRIFT_PERF__.getPhysics(); return { boxes: p.cargoRemaining, total: p.cargoTotal, hp: Math.round(p.hp), crashed: p.cargoSpilled || p.truckExploded }; })()')
+            print(f'{shape} {name}: map {order} at {frac:.3f} drift={drift_frames}f tier={max_tier} nitro={nitro_frames}f end={end}')
             pg.close()
         b.close()
 

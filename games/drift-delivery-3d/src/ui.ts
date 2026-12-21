@@ -9,6 +9,7 @@
 import {
   CARGOS,
   courseTheme,
+  ENDLESS_ORDER,
   ORDERS,
   PAINT_LIVERIES,
   UPGRADES,
@@ -23,6 +24,8 @@ import {
   type OrderDef,
   type UpgradeDef,
 } from './config';
+import type { GhostField } from './ghosts';
+import { GHOST_COLORS, type Pace } from './ghostLap';
 import type { TrackSample } from './track';
 import { getContractMultiplier, type SaveData } from './save';
 import { DAILY_REWARD_LADDER, getDailyBonusStatus } from '../../../shared/dailyBonus';
@@ -53,6 +56,7 @@ export interface RunSummary {
   isNewBest: boolean;
   unlockedOrder: OrderDef | null;
   unlockedEndless: boolean;
+  unlockedPlatinum?: boolean;
   unlockedCup2: boolean;
   completedContracts: { label: string; rewardCoins: number }[];
 }
@@ -89,6 +93,7 @@ export interface UIHandlers {
   onDismissCue: () => void;
   onRetry: () => void;
   onNextOrder: () => void;
+  onCycleGhost: () => void;
   onCashOutEndless: () => void;
   onReviveAd: () => void;
   onDoubleAd: () => void;
@@ -325,6 +330,8 @@ export class GameUI {
   // Live Corner HUD Minimap (cached static SVG + 1 CSS-transformed arrow -> zero FPS cost!)
   private readonly minimapSvgEl: HTMLElement;
   private readonly minimapArrowEl: HTMLElement;
+  private readonly ghostSplit: HTMLButtonElement;
+  private readonly ghostDots: HTMLSpanElement[];
   private mmScale = 1;
   private mmOffX = 0;
   private mmOffY = 0;
@@ -365,6 +372,7 @@ export class GameUI {
         <div class="hud-left-col">
           <div class="hud-group">
             <div class="pill" id="hud-timer">0.0s</div>
+            <button id="ghost-split" class="hidden" title="Compare pace at this point. Minus means ahead. Click to change rival."></button>
             <button class="gold hidden" id="btn-hud-cashout" style="padding:6px 11px;font-size:12px">CASH OUT</button>
           </div>
         </div>
@@ -459,6 +467,15 @@ export class GameUI {
 
     this.minimapSvgEl = root.querySelector('#hud-mm-svg')!;
     this.minimapArrowEl = root.querySelector('#hud-mm-arrow')!;
+    this.ghostSplit = root.querySelector('#ghost-split')!;
+    this.ghostSplit.addEventListener('click', handlers.onCycleGhost);
+    this.ghostDots = Object.values(GHOST_COLORS).map(color => {
+      const dot = document.createElement('span');
+      dot.className = 'ghost-dot hidden';
+      dot.style.backgroundColor = color;
+      this.minimapArrowEl.before(dot);
+      return dot;
+    });
 
     this.sfxBtn.addEventListener('click', () => this.handlers.onToggleSfx());
     this.musicBtn.addEventListener('click', () => this.handlers.onToggleMusic());
@@ -570,7 +587,7 @@ export class GameUI {
     if (view) this.titleView = view;
 
     const order = ORDERS.find((o) => o.id === save.currentOrder) ?? ORDERS[0];
-    const isEndlessSelected = Boolean(order.isEndless);
+    const endlessUnlocked = isOrderUnlocked(ENDLESS_ORDER, save.highestOrder);
     const cargo = CARGOS[order.cargoId];
     const theme = courseTheme(order);
     const daily = getDailyBonusStatus({ dailyStreak: save.dailyStreak, lastDailyClaim: save.lastDailyClaim });
@@ -592,9 +609,7 @@ export class GameUI {
 
     let rightPanelHtml = '';
     if (this.titleView === 'main') {
-      const stageShort = isEndlessSelected
-        ? '06 · ∞ ENDLESS'
-        : `${padOrderNum(order.id)} · ${order.name.split(' ')[0].toUpperCase()}`;
+      const stageShort = `${padOrderNum(order.id)} · ${order.name.split(' ')[0].toUpperCase()}`;
       rightPanelHtml = `
         <div class="jp-menu-stack">
           <button class="jp-ribbon active" id="btn-play-now">
@@ -624,6 +639,12 @@ export class GameUI {
               <span class="jp-r-sub">${shopReady.vehicle ? '<span class="jp-ready-tag">NEW RIDE!</span>' : shopReady.part ? '<span class="jp-ready-tag">UPGRADE!</span>' : ''}</span>
             </span>
           </button>
+          <button class="jp-ribbon" id="btn-endless" ${endlessUnlocked ? '' : 'disabled'}>
+            <span class="jp-ribbon-in">
+              <span class="jp-r-left"><span class="jp-r-icon">∞</span><span class="jp-r-label">ENDLESS</span></span>
+              <span class="jp-r-sub">${endlessUnlocked ? 'FREE DRIVE' : 'CLEAR 02'}</span>
+            </span>
+          </button>
           <button class="jp-ribbon" id="btn-tutorial">
             <span class="jp-ribbon-in">
               <span class="jp-r-left">
@@ -638,7 +659,6 @@ export class GameUI {
       const cupStages = ORDERS.filter((o) => o.cup === this.mapCup);
       const cardsHtml = cupStages
         .map((o) => {
-          const isEnd = Boolean(o.isEndless);
           const unlocked = isOrderUnlocked(o, save.highestOrder);
           const medal = save.orderMedals[o.id] ?? 'none';
           const isSel = o.id === save.currentOrder;
@@ -649,7 +669,7 @@ export class GameUI {
           return `
             <button class="jp-map-card ${isSel ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-pick-order="${o.id}" ${unlocked ? '' : 'disabled'}>
               <span class="jp-map-in">
-                <span class="jp-map-num">${isEnd ? '06∞' : padOrderNum(o.id)}</span>
+                <span class="jp-map-num">${padOrderNum(o.id)}</span>
                 <span class="jp-map-thumb">${miniSvg}</span>
                 <span class="jp-map-meta">
                   <span class="jp-map-title">${esc(o.name)}</span>
@@ -665,11 +685,11 @@ export class GameUI {
       rightPanelHtml = `
         <div class="jp-panel-head">
           <b>MAP SELECT</b>
-          <span>${this.mapCup === 1 ? `CUP 1 · ${cup1Cleared}/5 CLEARED` : cup2Unlocked ? `CUP 2 · ${cup2Cleared}/6 CLEARED` : 'CUP 2 · LOCKED'}</span>
+          <span>${this.mapCup === 1 ? `CUP 1 · ${cup1Cleared}/6 CLEARED` : cup2Unlocked ? `CUP 2 · ${cup2Cleared}/6 CLEARED` : 'CUP 2 · LOCKED'}</span>
         </div>
         <div class="jp-cup-bar">
           <button class="jp-cup-btn ${this.mapCup === 1 ? 'active' : ''}" data-cup="1">
-            <span>CUP 1 · TOKYO (${cup1Cleared}/5)</span>
+            <span>CUP 1 · TOKYO (${cup1Cleared}/6)</span>
           </button>
           <button class="jp-cup-btn ${this.mapCup === 2 ? 'active' : ''}" data-cup="2">
             <span>${cup2Unlocked ? `CUP 2 · JAPAN GP (${cup2Cleared}/6)` : '🔒 CUP 2 · JAPAN GP'}</span>
@@ -679,7 +699,7 @@ export class GameUI {
         <div class="jp-map-actions">
           <button class="jp-back-btn" id="btn-maps-back"><span>◀ BACK</span></button>
           <button class="jp-cta" id="btn-play-now">
-            <span>▶ ${isEndlessSelected ? 'DRIVE ENDLESS' : `DRIVE ${padOrderNum(order.id)}`}</span>
+            <span>▶ DRIVE ${padOrderNum(order.id)}</span>
           </button>
         </div>
       `;
@@ -735,6 +755,7 @@ export class GameUI {
       this.titleView = 'main';
       this.handlers.onPlay(save.currentOrder);
     });
+    this.titleEl.querySelector('#btn-endless')?.addEventListener('click', () => this.handlers.onPlay(ENDLESS_ORDER.id));
     this.titleEl.querySelector('#btn-maps')?.addEventListener('click', () => {
       this.showTitle(save, 'maps');
     });
@@ -954,9 +975,33 @@ export class GameUI {
     this.tutorialEl.classList.add('hidden');
     this.hideModal();
     this.setHudVisible(true);
+    this.ghostSplit.classList.add('hidden');
+    for (const dot of this.ghostDots) dot.classList.add('hidden');
     const cargo = CARGOS[order.cargoId];
     this.root.querySelector('#cargo-icon')!.textContent = `${cargo.icon} ${cargo.pieces}/${cargo.pieces}`;
     this.refreshTouchVisibility();
+  }
+
+  public updateGhostHud(field: GhostField, split?: {pace: Pace; delta: number}): void {
+    this.ghostSplit.classList.toggle('hidden', !split);
+    if (split) {
+      const {pace,delta} = split;
+      const name = pace === 'pb' ? 'BEST' : pace.toUpperCase();
+      const value = name + ' ' + (delta < -0.005 ? '−' : '+') + Math.abs(delta).toFixed(2) + 's';
+      if (this.ghostSplit.textContent !== value) {
+        this.ghostSplit.textContent = value;
+        this.ghostSplit.style.color = GHOST_COLORS[pace];
+      }
+    }
+    field.rivals.forEach(({car,racing},i) => {
+      const dot = this.ghostDots[i];
+      dot.classList.toggle('hidden',!racing);
+      if (racing) {
+        const x = car.position.x * this.mmScale + this.mmOffX;
+        const y = car.position.z * this.mmScale + this.mmOffY;
+        dot.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
+      }
+    });
   }
 
   public refreshTouchVisibility(): void {
@@ -1244,7 +1289,7 @@ export class GameUI {
                 <div class="medal-icon">${badge.icon}</div>
                 <div class="medal-text">
                   <b style="color:${badge.color}">${badge.name}${sum.medalBonus > 0 ? ` <span class="medal-promo-pill">NEW BEST +${sum.medalBonus} 🪙</span>` : ''}</b>
-                  <small>${medalSubText}</small>
+                  <small>${medalSubText}${sum.unlockedPlatinum ? ' · PLATINUM GHOST UNLOCKED' : ''}</small>
                 </div>
               </div>
               <div class="jp-hanko">${badge.jp}</div>

@@ -2803,3 +2803,36 @@ html, body {
 #ui .title-screen.newcomer button.jp-ribbon .jp-r-label {
   font-size: clamp(24px, 3.2vw, 32px);
 }
+
+#ui button#ghost-split {
+  background: rgba(13, 16, 34, .88);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 6px 9px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  pointer-events: auto;
+}
+.ghost-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #11162e;
+}
+@media (max-width: 660px) {
+  #ui button#ghost-split { font-size: 10px; padding: 6px; }
+}
+@media (max-width: 365px) {
+  #ui button#ghost-split { font-size: 9px; padding: 5px 3px; }
+  #hud-timer { font-size: 11px; padding: 5px 6px; }
+}
+@media (orientation: portrait), (max-height: 530px) {
+  #ui .title-screen:not(.newcomer) .jp-menu-stack { gap: 7px; }
+  #ui .title-screen:not(.newcomer) button.jp-ribbon { padding: clamp(6px, 1.1vh, 11px) 18px; }
+  #ui .title-screen:not(.newcomer) button.jp-ribbon .jp-r-label { font-size: 16px; }
+}

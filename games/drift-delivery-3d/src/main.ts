@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three';
+import { GhostField, preloadLaps } from './ghosts';
 import './ui.css';
 import { portalSdk } from '../../../shared/portalSdk';
 import { GameJuice } from '../../../shared/gameJuice';
@@ -181,7 +182,7 @@ rim.position.set(-50, 35, 70);
 scene.add(rim);
 
 const resolveOrder = (id: number): OrderDef =>
-  id === 99 || id === ENDLESS_ORDER.id ? ENDLESS_ORDER : ORDERS.find((o) => o.id === id) ?? ORDERS[0];
+  id === ENDLESS_ORDER.id ? ENDLESS_ORDER : ORDERS.find((o) => o.id === id) ?? ORDERS[0];
 
 const getVehicleDef = () => VEHICLES.find((v) => v.id === save.selectedVehicle) ?? VEHICLES[0];
 const getPaintDef = () => PAINT_LIVERIES.find((p) => p.id === save.selectedPaint) ?? PAINT_LIVERIES[0];
@@ -189,6 +190,9 @@ const getCargoDef = () => CARGOS[activeOrder.cargoId];
 
 let textures: DistrictTextures = loadDistrictTextures(lowDetail);
 let activeOrder: OrderDef = resolveOrder(save.currentOrder);
+const ghosts = new GhostField();
+scene.add(ghosts.group);
+preloadLaps(activeOrder);
 let track = new TrackWorld(activeOrder, textures, lowDetail);
 scene.add(track.group);
 
@@ -650,7 +654,8 @@ function loadOrderWorld(orderId: number, persistOrder = true) {
   const next = resolveOrder(orderId);
   const orderChanged = next.id !== activeOrder.id;
   activeOrder = next;
-  if (persistOrder) {
+  preloadLaps(next);
+  if (persistOrder && !next.isEndless) {
     save.currentOrder = next.id;
     persistSave(save);
   }
@@ -716,8 +721,8 @@ function driveClipAutopilot(): void {
   while (ang > Math.PI) ang -= Math.PI * 2;
   while (ang < -Math.PI) ang += Math.PI * 2;
   const req = (2 * physics.speed * Math.sin(ang)) / lookM;
-  if (Math.abs(req) > 0.8) input.drift = true;
-  else if (Math.abs(req) < 0.45) input.drift = false;
+  if (Math.abs(req) > 0.52) input.drift = true;
+  else if (Math.abs(req) < 0.34) input.drift = false;
   if (input.drift && physics.isDrifting) {
     const into = req * physics.driftDir;
     input.left = physics.driftDir > 0 ? into > 0.75 : into < 0.3;
@@ -737,6 +742,7 @@ function beginActiveDrive(): void {
   }
   ui.setMinimapTrack(activeOrder, track.samples);
   ui.showGameplay(activeOrder);
+  void ghosts.start(activeOrder,track,physics,save);
   mode = 'playing';
   audio.setFocus('play');
   portalSdk.gameplayStart();
@@ -750,9 +756,8 @@ function beginActiveDrive(): void {
 function startOrder(orderId: number): void {
   ui.cancelSpinner(true);
   pausedBySdk = false;
-  const target = ORDERS.find((o) => o.id === orderId) ?? ORDERS[0];
+  const target = resolveOrder(orderId);
   const safeId = isOrderUnlocked(target, save.highestOrder) ? target.id : 1;
-  save.currentOrder = safeId;
   audio.unlockAndStartMusic();
   audio.playClick();
   loadOrderWorld(safeId);
@@ -823,6 +828,7 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
 
   let medalBonus = 0;
   let unlockedOrder: OrderDef | null = null;
+  const priorMedal = save.orderMedals[activeOrder.id];
   let unlockedEndless = false;
   let unlockedCup2 = false;
 
@@ -830,7 +836,10 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
     const medalRes = upgradeOrderMedal(save, activeOrder.id, medal);
     medalBonus = medalRes.bonusCoins;
     const prevBest = save.orderBestTime[activeOrder.id];
-    if (!prevBest || physics.runTime < prevBest) save.orderBestTime[activeOrder.id] = physics.runTime;
+    if (!prevBest || physics.runTime < prevBest) {
+      save.orderBestTime[activeOrder.id] = physics.runTime;
+      ghosts.saveBest(activeOrder,physics.runTime);
+    }
 
     const prevHighest = save.highestOrder;
     const nextId = getNextDeliveryOrderId(activeOrder.id);
@@ -903,6 +912,8 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
     isNewBest,
     unlockedOrder,
     unlockedEndless,
+    unlockedPlatinum: !isEndless && (medal === 'gold' || medal === 'platinum') &&
+      priorMedal !== 'gold' && priorMedal !== 'platinum',
     unlockedCup2,
     completedContracts: doneContracts,
   };
@@ -913,6 +924,7 @@ function finalizeRun(won: boolean, reason: RunSummary['reason']): void {
 const ui = new GameUI(
   document.getElementById('ui')!,
   {
+    onCycleGhost: () => ghosts.cycle(),
     onPlay: (orderId) => startOrder(orderId),
     onSelectOrder: (orderId) => {
       audio.unlockAndStartMusic();
@@ -1315,10 +1327,6 @@ const physEvents = {
     juice.addShake(0.28);
     vfx.emitNitroPickup(np.x, np.y, np.z);
   },
-  onBoostPad: () => {
-    audio.playBoostPad();
-    juice.addShake(0.32);
-  },
   onRampLaunch: () => {
     audio.playRampLaunch();
   },
@@ -1673,6 +1681,7 @@ function animate(now: number): void {
         activeOrder,
         physEvents,
       );
+      ghosts.record(physics,track.totalLength);
 
       if (!activeOrder.isEndless && !physics.finished && !physics.cargoSpilled && !physics.truckExploded && physics.runTime >= activeOrder.timeLimit) {
         audio.playCargoSpill(getCargoDef().kind);
@@ -1743,6 +1752,7 @@ function animate(now: number): void {
     const upcomingTurn: -1 | 0 | 1 = Math.abs(peakCurv) > 0.009 && !physics.finished ? (peakCurv > 0 ? -1 : 1) : 0;
 
     const hudScore = Math.round(physics.liveScore + physics.progress * 700);
+    ui.updateGhostHud(ghosts, ghosts.update(physics,track));
     ui.updateHud({
       coins: save.coins + physics.runCoins,
       progress: physics.progress,
@@ -1951,6 +1961,7 @@ function animate(now: number): void {
     camera.lookAt(physics.x, physics.y + 1.7 + roofLift * 0.65, physics.z);
   }
 
+  ghosts.group.visible = (mode === 'playing' || mode === 'paused') && !activeOrder.isEndless && !clipMode;
   const focusX = mode === 'garage' ? 0 : physics.x;
   const focusY = mode === 'garage' ? 0 : physics.y;
   const focusZ = mode === 'garage' ? 0 : physics.z;

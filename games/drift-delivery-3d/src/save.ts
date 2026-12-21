@@ -198,7 +198,9 @@ export function loadGameSave(): SaveData {
     : earnedHighest;
 
   const rawOrder = loaded.currentOrder ?? 1;
-  const candidateId = rawOrder === 99 ? 6 : rawOrder >= 1 && rawOrder <= 12 ? rawOrder : 1;
+  // Before the GP final, slots 6 and 99 could both mean Endless.
+  const candidateId = rawOrder === 99 || (rawOrder === 6 && highestOrder < 6)
+    ? highestOrder : rawOrder;
   const candidateOrder = ORDERS.find((o) => o.id === candidateId) ?? ORDERS[0];
   const normalizedOrder = isOrderUnlocked(candidateOrder, highestOrder) ? candidateOrder.id : 1;
 
@@ -284,4 +286,24 @@ export function bumpContracts(
     }
   }
   return completed;
+}
+
+// Keep replay data separate so it never bloats routine coin and settings saves.
+export function readBestLap(id: number, best: number): Uint8Array | undefined {
+  if (!best) return;
+  try {
+    const raw = (cloud ?? window.localStorage).getItem(SAVE_KEY + '_lap1_' + id);
+    if (!raw) return;
+    const { time, data } = JSON.parse(raw);
+    if (time === best && typeof data === 'string' && data.length < 20000) {
+      return Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    }
+  } catch { /* A missing or unreadable replay never blocks racing. */ }
+}
+
+export function writeBestLap(id: number, time: number, bytes: Uint8Array): void {
+  try {
+    const data = btoa(String.fromCharCode(...bytes));
+    (cloud ?? window.localStorage).setItem(SAVE_KEY + '_lap1_' + id, JSON.stringify({time,data}));
+  } catch { /* Storage is optional. The best time still lives in the main save. */ }
 }

@@ -50,7 +50,7 @@ export function mountainSky(snow: boolean): THREE.CanvasTexture {
 
 // Local x points left, z follows the road. Batch repeated silhouettes by primitive.
 export function buildCourseScenery(track: TrackWorld, order: OrderDef, low: boolean, random: () => number) {
-  const { id } = order;
+  const id = order.isEndless ? 6 : order.id;
   const snow = id === 12;
   const forest = snow || id === 9;
   const half = track.halfWidth;

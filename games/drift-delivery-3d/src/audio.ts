@@ -725,11 +725,6 @@ export class DriftAudio {
     if (tier === 3) this.playKabukiAccent('pon', 0.8);
   }
 
-  public playBoostPad(): void {
-    this.playBuffer('whoosh', 0.55, 1.0, 0.08);
-    this.playBuffer('boost_kick', 0.28, 1.08, 0.03);
-  }
-
   public playNitroPickup(): void {
     this.playBuffer('nitro_pickup', 0.42, 1.0, 0.02);
     this.playBuffer('nitro_start', 0.22, 1.12, 0.03);

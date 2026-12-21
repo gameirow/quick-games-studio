@@ -6,7 +6,7 @@
  *   3. 'hillside' — Initial-D Sakura Mountain Switchbacks (volcanic rock cliffs + Torii gates on one side, bay overlook on the other!)
  *   4. 'plaza'    — Bustling sandstone Downtown Market Plaza & Finish Courtyard (street continues 120m past finish — ZERO void!)
  * - Supports both point-to-point Delivery Circuits and seamless closed-loop Endless Tokyo Free-Drift!
- * - Collectible on-road Nitro Boost Canisters, ramps, boost pads, smashable crates, and shaded 3D coins!
+ * - Collectible on-road Nitro Boost Canisters, ramps, smashable crates, and shaded 3D coins!
  */
 
 import * as THREE from 'three';
@@ -55,14 +55,6 @@ export interface NitroPickup {
   alive: boolean;
   respawnTimer: number;
   instIdx: number;
-}
-
-export interface BoostPad {
-  s: number;
-  lateralOffset: number;
-  halfWidth: number;
-  length: number;
-  cooldown: number;
 }
 
 export interface DistrictTextures {
@@ -337,7 +329,6 @@ export class TrackWorld {
   public readonly coins: TrackCoin[] = [];
   public readonly nitroPickups: NitroPickup[] = [];
   public readonly bridgeJump: ReturnType<typeof makeBridgeJump>;
-  public readonly boostPads: BoostPad[] = [];
 
   private chevronInst: THREE.InstancedMesh | null = null;
   private readonly chevronData: { x: number; y: number; z: number; rotY: number; rotZ: number }[] = [];
@@ -360,7 +351,6 @@ export class TrackWorld {
   private readonly scenery: ReturnType<typeof buildCourseScenery>;
   private readonly waterTex: THREE.Texture;
   private ferrisWheelRotor: THREE.Group | null = null;
-  private boostPadTex: THREE.CanvasTexture | null = null;
   private readonly disposables: { dispose: () => void }[] = [];
   private readonly instancedMeshes: THREE.InstancedMesh[] = [];
 
@@ -444,19 +434,19 @@ export class TrackWorld {
     // 4. Road, 3D Red-and-White Apex Curbs (1 draw call!), Land/Water Decking, Crosswalks, Guardrails & Chevrons
     this.buildRoadAndLandMasses(order, textures);
     this.buildApexCurbs();
-    if (![6, 8, 9, 10, 12].includes(order.id)) this.buildCrosswalks(order);
+    if (!order.isEndless && ![6, 8, 9, 10, 12].includes(order.id)) this.buildCrosswalks(order);
     this.buildGuardrailsAndChevrons(order);
 
     // 5. Multi-Zone City Architecture + Iconic District Landmarks
-    if (![6, 8, 9, 12].includes(order.id)) {
+    if (!order.isEndless && ![6, 8, 9, 12].includes(order.id)) {
       this.buildMultiZoneWorld(order, textures, rng, lowDetail);
       this.buildDistrictLandmarks(order, rng, lowDetail);
     }
     this.scenery = buildCourseScenery(this, order, lowDetail, makeRng(397 * order.id));
     this.disposables.push(this.scenery);
 
-    // 6. Ramps, Boost Pads, Collectible Nitro Canisters, Crates/Cones, Coins & Start/Finish Gantry!
-    this.buildRampsAndBoosts(order);
+    // 6. Ramps, Collectible Nitro Canisters, Crates/Cones, Coins & Start/Finish Gantry!
+    this.buildBridgeRamp();
     this.buildPropsCoinsAndNitro(order, textures, rng);
     this.buildFinishZone();
   }
@@ -620,7 +610,7 @@ export class TrackWorld {
     roadMesh.receiveShadow = true;
     this.group.add(roadMesh);
     this.disposables.push(roadGeo, roadMat);
-    const detail = roadDetail(order.id);
+    const detail = roadDetail(order.isEndless ? 6 : order.id);
     if (detail) {
       const paint = new THREE.MeshBasicMaterial({
         map: detail, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
@@ -888,8 +878,8 @@ export class TrackWorld {
       8: 0xe8a126, 9: 0x665542, 10: 0x1bbace, 11: 0xfff1cb, 12: 0x508ed2,
     };
     const railMerged = mergeColoredGeometries([
-      { geos: railGeos, hex: railColor[order.id] ?? 0xd4ccd6 },
-      { geos: bridgeRailGeos, hex: railColor[order.id] ?? 0xe0483e },
+      { geos: railGeos, hex: railColor[order.isEndless ? 6 : order.id] ?? 0xd4ccd6 },
+      { geos: bridgeRailGeos, hex: railColor[order.isEndless ? 6 : order.id] ?? 0xe0483e },
       { geos: postGeos, hex: 0x52495c },
     ]);
     if (railMerged) {
@@ -1855,99 +1845,6 @@ export class TrackWorld {
     }
   }
 
-  /** High-res animated Mario-Kart / F-Zero style chevron deck texture for Floor Boost Pads! */
-  private createBoostPadTexture(): THREE.CanvasTexture {
-    const W = 256;
-    const H = 512;
-    const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const ctx = cv.getContext('2d')!;
-
-    // Deep dark-indigo metallic deck base
-    const bg = ctx.createLinearGradient(0, 0, W, 0);
-    bg.addColorStop(0, '#0c1328');
-    bg.addColorStop(0.5, '#132142');
-    bg.addColorStop(1, '#0c1328');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle high-tech horizontal scan/grid slats
-    ctx.fillStyle = 'rgba(72, 235, 255, 0.08)';
-    for (let y = 0; y < H; y += 16) {
-      ctx.fillRect(14, y, W - 28, 3);
-    }
-
-    // Glowing electric cyan inner track rail strips
-    const leftGlow = ctx.createLinearGradient(0, 0, 28, 0);
-    leftGlow.addColorStop(0, '#44ffff');
-    leftGlow.addColorStop(0.5, 'rgba(30, 220, 255, 0.55)');
-    leftGlow.addColorStop(1, 'rgba(30, 220, 255, 0)');
-    ctx.fillStyle = leftGlow;
-    ctx.fillRect(0, 0, 28, H);
-
-    const rightGlow = ctx.createLinearGradient(W, 0, W - 28, 0);
-    rightGlow.addColorStop(0, '#44ffff');
-    rightGlow.addColorStop(0.5, 'rgba(30, 220, 255, 0.55)');
-    rightGlow.addColorStop(1, 'rgba(30, 220, 255, 0)');
-    ctx.fillStyle = rightGlow;
-    ctx.fillRect(W - 28, 0, 28, H);
-
-    // Draw 3 bold layered chevrons pointing DOWN on canvas (= local +Z forward along the road!)
-    const drawChevron = (cy: number) => {
-      const topY = cy - 52;
-      const tipY = cy + 36;
-      const thick = 34;
-
-      // Outer electric cyan glow pass
-      ctx.save();
-      ctx.shadowColor = '#00f2ff';
-      ctx.shadowBlur = 18;
-      ctx.beginPath();
-      ctx.moveTo(26, topY);
-      ctx.lineTo(W * 0.5, tipY);
-      ctx.lineTo(W - 26, topY);
-      ctx.lineTo(W - 26, topY + thick);
-      ctx.lineTo(W * 0.5, tipY + thick);
-      ctx.lineTo(26, topY + thick);
-      ctx.closePath();
-
-      const grad = ctx.createLinearGradient(0, topY, 0, tipY + thick);
-      grad.addColorStop(0, '#00e5ff');
-      grad.addColorStop(0.45, '#58ffea');
-      grad.addColorStop(0.78, '#ffe756');
-      grad.addColorStop(1, '#ff981a');
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.restore();
-
-      // Inner bright hot-white speed core chevron
-      ctx.beginPath();
-      ctx.moveTo(48, topY + 8);
-      ctx.lineTo(W * 0.5, tipY + 4);
-      ctx.lineTo(W - 48, topY + 8);
-      ctx.lineTo(W - 48, topY + 20);
-      ctx.lineTo(W * 0.5, tipY + 18);
-      ctx.lineTo(48, topY + 20);
-      ctx.closePath();
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-    };
-
-    const step = H / 3;
-    for (let i = -1; i <= 3; i++) {
-      drawChevron(i * step + step * 0.5);
-    }
-
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 1.35);
-    tex.anisotropy = 4;
-    return tex;
-  }
-
   /** High-res anodized metallic cobalt-blue NOS racing bottle label texture! */
   private createNitroBottleTexture(): THREE.CanvasTexture {
     const W = 256;
@@ -2021,7 +1918,7 @@ export class TrackWorld {
     return tex;
   }
 
-  private buildRampsAndBoosts(order: OrderDef): void {
+  private buildBridgeRamp(): void {
     const rampMat = new THREE.MeshLambertMaterial({ color: 0xe89b48 });
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffe14d });
     const rampGeos: THREE.BufferGeometry[] = [];
@@ -2106,86 +2003,6 @@ export class TrackWorld {
       this.disposables.push(mLip, stripeMat);
     } else {
       stripeMat.dispose();
-    }
-
-    // AAA Recessed Metallic Arcade Boost Pads — merged into 3 draw calls total!
-    this.boostPadTex = this.createBoostPadTexture();
-    const deckMat = new THREE.MeshBasicMaterial({ map: this.boostPadTex });
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0x42f8ff });
-
-    const deckGeos: THREE.BufferGeometry[] = [];
-    const frameGeos: THREE.BufferGeometry[] = [];
-    const ledGeos: THREE.BufferGeometry[] = [];
-    const bumperGeos: THREE.BufferGeometry[] = [];
-    const padLipGeos: THREE.BufferGeometry[] = [];
-
-    for (const frac of order.boosts) {
-      const s = frac * this.finishS;
-      const smp = this.sampleAtS(s);
-      const yaw = Math.atan2(smp.tangent.x, smp.tangent.z);
-      const px = smp.pos.x;
-      const pz = smp.pos.z;
-
-      const pushBox = (
-        target: THREE.BufferGeometry[],
-        bw: number, bh: number, bl: number,
-        lx: number, ly: number, lz: number,
-        rx = 0,
-      ) => {
-        const g = new THREE.BoxGeometry(bw, bh, bl);
-        if (rx !== 0) g.rotateX(rx);
-        g.translate(lx, ly, lz);
-        g.rotateY(yaw);
-        g.translate(px, 0.02, pz);
-        target.push(g);
-      };
-
-      pushBox(frameGeos, 4.7, 0.08, 6.7, 0, 0.04, 0);
-      const dGeo = new THREE.PlaneGeometry(4.0, 6.2);
-      dGeo.rotateX(-Math.PI / 2);
-      dGeo.translate(0, 0.095, 0);
-      dGeo.rotateY(yaw);
-      dGeo.translate(px, 0.02, pz);
-      deckGeos.push(dGeo);
-
-      for (const side of [-1, 1]) {
-        pushBox(frameGeos, 0.32, 0.17, 6.7, side * 2.22, 0.095, 0);
-        pushBox(ledGeos, 0.11, 0.19, 6.3, side * 2.02, 0.105, 0);
-        for (const end of [-1, 1]) {
-          pushBox(bumperGeos, 0.42, 0.21, 0.52, side * 2.24, 0.115, end * 3.16);
-        }
-      }
-      for (const end of [-1, 1]) {
-        pushBox(padLipGeos, 4.4, 0.07, 0.36, 0, 0.055, end * 3.44, end * 0.22);
-      }
-
-      this.boostPads.push({ s, lateralOffset: 0, halfWidth: 2.55, length: 6.8, cooldown: 0 });
-    }
-
-    this.disposables.push(this.boostPadTex);
-    const padMetalMerged = mergeColoredGeometries([
-      { geos: frameGeos, hex: 0x242a3b },
-      { geos: bumperGeos, hex: 0xffc824 },
-      { geos: padLipGeos, hex: 0x414c66 },
-    ]);
-    if (padMetalMerged) {
-      const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
-      this.group.add(new THREE.Mesh(padMetalMerged, m));
-      this.disposables.push(padMetalMerged, m);
-    }
-    if (deckGeos.length > 0) {
-      const m = mergeSimpleGeometries(deckGeos);
-      this.group.add(new THREE.Mesh(m, deckMat));
-      this.disposables.push(m, deckMat);
-    } else {
-      deckMat.dispose();
-    }
-    if (ledGeos.length > 0) {
-      const m = mergeSimpleGeometries(ledGeos);
-      this.group.add(new THREE.Mesh(m, ledMat));
-      this.disposables.push(m, ledMat);
-    } else {
-      ledMat.dispose();
     }
   }
 
@@ -2686,11 +2503,6 @@ export class TrackWorld {
       this.ferrisWheelRotor.rotation.z += dt * 0.16;
     }
 
-    // Live forward-scrolling neon chevrons on every Floor Boost Pad!
-    if (this.boostPadTex) {
-      this.boostPadTex.offset.y = (this.boostPadTex.offset.y + dt * 2.15) % 1;
-    }
-
     if (this.chevronInst) {
       for (let i = 0; i < this.chevronData.length; i++) {
         const d = this.chevronData[i];
@@ -2769,10 +2581,6 @@ export class TrackWorld {
       this.finishRings[0].scale.set(s, s, 1);
       this.finishRings[1].rotation.y += dt * 0.8;
     }
-
-    for (const bp of this.boostPads) {
-      if (bp.cooldown > 0) bp.cooldown = Math.max(0, bp.cooldown - dt);
-    }
   }
 
   public resetCollectibles(): void {
@@ -2783,7 +2591,6 @@ export class TrackWorld {
       np.alive = true;
       np.respawnTimer = 0;
     }
-    for (const bp of this.boostPads) bp.cooldown = 0;
   }
 
   public dispose(): void {

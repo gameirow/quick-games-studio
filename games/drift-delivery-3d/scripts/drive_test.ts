@@ -11,6 +11,7 @@
  *   node scripts/drive_test.mjs --sloppy     a careless driver who swerves side to side
  *   node scripts/drive_test.mjs --hz=144     step the physics as a 144 Hz screen would
  */
+import { recordGhosts } from './recordGhosts';
 import * as THREE from 'three';
 import { makeBridgeJump } from '../src/bridgeJump';
 import { CARGOS, ORDERS, VEHICLES, getZoneAt, type OrderDef } from '../src/config';
@@ -99,7 +100,6 @@ function buildTrack(order: OrderDef): TrackWorld {
     sampleAtS,
     project,
     bridgeJump: makeBridgeJump(order.bridgeJump, totalLength, stepCount),
-    boostPads: [],
     nitroPickups: [],
     coins: [],
     smashes: [],
@@ -175,6 +175,7 @@ const rows = [];
 for (const order of ORDERS) {
   const track = buildTrack(order);
   checkBridge(order, track);
+  if (process.argv.includes('--record-ghosts')) recordGhosts(order,track);
   const cargo = CARGOS[cargoArg ?? order.cargoId];
   const p = new DriftPhysics();
   p.reset(track, vehicle, cargo, upgrades);

@@ -44,7 +44,6 @@ export interface PhysicsEvents {
   onDriftTierUp?: (tier: 1 | 2 | 3) => void;
   onTurboRelease?: (tier: 1 | 2 | 3) => void;
   onNitroPickup?: (np: NitroPickup) => void;
-  onBoostPad?: () => void;
   onRampLaunch?: () => void;
   onLand?: (impact: number) => void;
   onSmash?: (prop: SmashProp, combo: number, cash: number) => void;
@@ -695,23 +694,6 @@ export class DriftPhysics {
         events.onLand?.(impact);
       }
       this.vy = this.airborn || this.y > 0 ? (this.y - prevY) / Math.max(dt, 1e-5) : 0;
-    }
-
-    // Boost Pads
-    for (const bp of track.boostPads) {
-      if (bp.cooldown > 0) continue;
-      const ds = Math.abs(this.trackS - bp.s);
-      const wrapDs = track.closedLoop ? Math.min(ds, track.totalLength - ds) : ds;
-      if (
-        wrapDs < bp.length * 0.55 &&
-        Math.abs(this.lateral - bp.lateralOffset) < bp.halfWidth + 1.0
-      ) {
-        bp.cooldown = 1.5;
-        this.boostTimer = Math.max(this.boostTimer, 1.25);
-        this.boostStrength = Math.max(this.boostStrength, boostAdd * 1.15);
-        this.nitro = Math.min(100, this.nitro + 22);
-        events.onBoostPad?.();
-      }
     }
 
     // Collectible Glowing Nitro Canisters

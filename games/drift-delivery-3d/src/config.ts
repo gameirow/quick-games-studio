@@ -174,7 +174,7 @@ const courseThemes: Partial<Record<number, DistrictTheme>> = {
 };
 
 export function courseTheme(order: OrderDef): DistrictTheme {
-  return courseThemes[order.id] ?? DISTRICT_THEMES[order.district];
+  return courseThemes[order.isEndless ? 6 : order.id] ?? DISTRICT_THEMES[order.district];
 }
 
 export interface ZoneSpan {
@@ -242,7 +242,7 @@ export interface OrderDef {
   roadHalfWidth: number;
   /** True for closed-loop racing circuits (all 12 approved all-curve circuits!) */
   closedLoop?: boolean;
-  /** True ONLY for Map 06 Endless Grand Prix Loop (infinite laps + Cash Out) */
+  /** True only for the separate Endless Grand Prix (infinite laps + Cash Out) */
   isEndless?: boolean;
   /** Number of laps to win for closed-loop delivery stages (default 1) */
   lapsToWin?: number;
@@ -252,7 +252,6 @@ export interface OrderDef {
   zones: ZoneSpan[];
   /** Fraction of the circuit at the takeoff lip. Omit on tracks without a straight bridge runout. */
   bridgeJump?: number;
-  boosts: number[];
   /** Collectible on-road Nitro Boost Canister progress fractions */
   nitroPickups: number[];
   smashDensity: number;
@@ -495,7 +494,7 @@ export function isOrderUnlocked(order: OrderDef, highestOrder: number): boolean 
 
 export function getUnlockRequirementLabel(order: OrderDef): string {
   if (order.isEndless) return 'Clear Map 02 to unlock';
-  if (order.id === 7) return 'Beat Cup 1 Boss (Map 05)';
+  if (order.id === 7) return 'Beat Cup 1 Final (Map 06)';
   if (order.id > 1) return `Clear Map ${String(order.id - 1).padStart(2, '0')} to unlock`;
   return '';
 }
@@ -510,6 +509,8 @@ export function hasAffordableUpgradeOrVehicle(
   return { any: vehicle || part, vehicle, part };
 }
 
+export const MEDAL_GRACE = { gold: 7, silver: 18 } as const;
+
 export function computeMedal(params: {
   won: boolean;
   runTime: number;
@@ -521,10 +522,45 @@ export function computeMedal(params: {
   if (!params.won || params.cargoRemaining <= 0) return 'none';
   const ratio = params.cargoRemaining / Math.max(1, params.cargoTotal);
   if (params.runTime <= params.parTime && ratio >= 0.99 && params.score >= 1800) return 'platinum';
-  if (params.runTime <= params.parTime + 7 && ratio >= 0.72) return 'gold';
-  if (params.runTime <= params.parTime + 18 && ratio >= 0.42) return 'silver';
+  if (params.runTime <= params.parTime + MEDAL_GRACE.gold && ratio >= 0.72) return 'gold';
+  if (params.runTime <= params.parTime + MEDAL_GRACE.silver && ratio >= 0.42) return 'silver';
   return 'bronze';
 }
+
+export const ENDLESS_ORDER: OrderDef = {
+  id: 99,
+  cup: 1,
+  district: 'tokyo',
+  jpLabel: '無限GP · ENDLESS GRAND PRIX',
+  accent: '#22c55e',
+  name: 'Endless Grand Prix Loop',
+  subtitle: 'Infinite curving GP arena · chain laps, drifts & overtakes until cash-out!',
+  pacing: 'endless',
+  cargoId: 'ramen',
+  parTime: 999,
+  timeLimit: 9999,
+  baseCash: 80,
+  roadHalfWidth: 9.4,
+  closedLoop: true,
+  isEndless: true,
+  points: [
+    [0, 40], [0, -60], [35, -155], [120, -195], [195, -140], [195, -60],
+    [265, -20], [335, -75], [405, -115], [470, -60], [450, 25], [373, 59],
+    [335, 130], [405, 195], [425, 280], [335, 330], [245, 285], [185, 215],
+    [185, 135], [110, 100], [50, 155], [40, 245], [-35, 305], [-130, 270],
+    [-190, 195], [-210, 105], [-131, 66], [-61, 124], [-15, 105],
+  ],
+  zones: [
+    { from: 0.0, to: 0.22, kind: 'alley' },
+    { from: 0.22, to: 0.44, kind: 'hillside' },
+    { from: 0.44, to: 0.64, kind: 'bridge' },
+    { from: 0.64, to: 1.0, kind: 'plaza' },
+  ],
+  nitroPickups: [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.88, 0.95],
+  smashDensity: 1.55,
+  trafficCount: 20,
+  pedestrianCount: 42,
+};
 
 /**
  * 12 Approved All-Curve Closed Drift Circuits (Cup 1: Maps 01–06 Tokyo Street, Cup 2: Maps 07–12 Japan GP)
@@ -545,7 +581,7 @@ export const ORDERS: OrderDef[] = [
     parTime: 78,
     timeLimit: 134,
     baseCash: 120,
-    // First map is the learning map: ~18% slower, fewer boost pads and less traffic.
+    // First map is the learning map: ~18% slower with less traffic.
     speedScale: 0.82,
     roadHalfWidth: 9.4,
     closedLoop: true,
@@ -563,7 +599,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.80, to: 1.0, kind: 'plaza' },
     ],
     bridgeJump: 0.584,
-    boosts: [0.24, 0.68],
     nitroPickups: [0.09, 0.21, 0.36, 0.52, 0.66, 0.82, 0.93],
     smashDensity: 1.2,
     trafficCount: 9,
@@ -598,7 +633,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.54, to: 0.82, kind: 'alley' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.28, 0.48, 0.70, 0.90],
     nitroPickups: [0.10, 0.24, 0.39, 0.54, 0.69, 0.84, 0.94],
     smashDensity: 1.35,
     trafficCount: 16,
@@ -633,7 +667,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.82, kind: 'bridge' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.26, 0.50, 0.70, 0.88],
     nitroPickups: [0.08, 0.22, 0.36, 0.52, 0.66, 0.80, 0.93],
     smashDensity: 2.1,
     trafficCount: 15,
@@ -669,7 +702,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.64, to: 0.78, kind: 'bridge' },
       { from: 0.78, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.25, 0.46, 0.68, 0.88],
     nitroPickups: [0.09, 0.22, 0.36, 0.50, 0.64, 0.79, 0.92],
     smashDensity: 1.35,
     trafficCount: 18,
@@ -682,8 +714,8 @@ export const ORDERS: OrderDef[] = [
     jpLabel: '渋谷 · SHIBUYA MIDNIGHT',
     accent: '#ec4899',
     name: 'Shibuya Midnight Labyrinth',
-    subtitle: 'CUP 1 BOSS · 16-corner neon Scramble, twin skyways & Boss Pocket',
-    pacing: 'boss',
+    subtitle: '16-corner neon Scramble, twin skyways & Boss Pocket',
+    pacing: 'skill',
     cargoId: 'piano',
     parTime: 88,
     timeLimit: 148,
@@ -705,46 +737,26 @@ export const ORDERS: OrderDef[] = [
       { from: 0.54, to: 0.68, kind: 'bridge' },
       { from: 0.68, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.05, 0.24, 0.44, 0.64, 0.84],
     nitroPickups: [0.08, 0.20, 0.33, 0.47, 0.61, 0.76, 0.90],
     smashDensity: 1.5,
     trafficCount: 20,
     pedestrianCount: 44,
   },
   {
+    ...ENDLESS_ORDER,
     id: 6,
-    cup: 1,
-    district: 'tokyo',
-    jpLabel: '無限GP · ENDLESS GRAND PRIX',
-    accent: '#22c55e',
-    name: 'Endless Grand Prix Loop',
-    subtitle: 'Infinite curving GP arena · chain laps, drifts & overtakes until cash-out!',
-    pacing: 'endless',
-    cargoId: 'ramen',
-    parTime: 999,
-    timeLimit: 9999,
-    baseCash: 80,
-    roadHalfWidth: 9.4,
-    closedLoop: true,
-    isEndless: true,
-    points: [
-      [0, 40], [0, -60], [35, -155], [120, -195], [195, -140], [195, -60],
-      [265, -20], [335, -75], [405, -115], [470, -60], [450, 25], [373, 59],
-      [335, 130], [405, 195], [425, 280], [335, 330], [245, 285], [185, 215],
-      [185, 135], [110, 100], [50, 155], [40, 245], [-35, 305], [-130, 270],
-      [-190, 195], [-210, 105], [-131, 66], [-61, 124], [-15, 105],
-    ],
-    zones: [
-      { from: 0.0, to: 0.22, kind: 'alley' },
-      { from: 0.22, to: 0.44, kind: 'hillside' },
-      { from: 0.44, to: 0.64, kind: 'bridge' },
-      { from: 0.64, to: 1.0, kind: 'plaza' },
-    ],
-    boosts: [0.06, 0.26, 0.50, 0.72, 0.90],
-    nitroPickups: [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.88, 0.95],
-    smashDensity: 1.55,
-    trafficCount: 20,
-    pedestrianCount: 42,
+    isEndless: false,
+    jpLabel: '決勝 · TOKYO GRAND PRIX',
+    accent: '#60a5fa',
+    name: 'Tokyo Grand Prix Final',
+    subtitle: 'Cup 1 finale · Reverse stadium circuit with a VIP piano delivery',
+    pacing: 'boss',
+    cargoId: 'piano',
+    parTime: 85,
+    timeLimit: 144,
+    baseCash: 440,
+    lapsToWin: 1,
+    points: [ENDLESS_ORDER.points[0], ...ENDLESS_ORDER.points.slice(1).reverse()],
   },
 
   // ================= CUP 2 · JAPAN GP (MAPS 07–12) =================
@@ -777,7 +789,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.82, kind: 'alley' },
       { from: 0.82, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.28, 0.48, 0.72, 0.90],
     nitroPickups: [0.10, 0.24, 0.39, 0.54, 0.69, 0.85, 0.94],
     smashDensity: 1.4,
     trafficCount: 17,
@@ -813,7 +824,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.80, to: 1.0, kind: 'plaza' },
     ],
     bridgeJump: 0.792,
-    boosts: [0.05, 0.22, 0.40, 0.60, 0.78, 0.92],
     nitroPickups: [0.08, 0.19, 0.32, 0.46, 0.60, 0.74, 0.86, 0.94],
     smashDensity: 2.0,
     trafficCount: 19,
@@ -849,7 +859,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.72, to: 0.88, kind: 'hillside' },
       { from: 0.88, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.28, 0.50, 0.70, 0.89],
     nitroPickups: [0.09, 0.22, 0.36, 0.50, 0.65, 0.80, 0.93],
     smashDensity: 1.4,
     trafficCount: 18,
@@ -885,7 +894,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.58, to: 0.78, kind: 'bridge' },
       { from: 0.78, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.05, 0.24, 0.44, 0.64, 0.82, 0.93],
     nitroPickups: [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.89],
     smashDensity: 1.45,
     trafficCount: 21,
@@ -920,7 +928,6 @@ export const ORDERS: OrderDef[] = [
       { from: 0.48, to: 0.84, kind: 'hillside' },
       { from: 0.84, to: 1.0, kind: 'plaza' },
     ],
-    boosts: [0.06, 0.24, 0.42, 0.62, 0.80, 0.92],
     nitroPickups: [0.09, 0.21, 0.35, 0.49, 0.64, 0.78, 0.91],
     smashDensity: 1.45,
     trafficCount: 20,
@@ -958,16 +965,12 @@ export const ORDERS: OrderDef[] = [
       { from: 0.76, to: 1.0, kind: 'plaza' },
     ],
     bridgeJump: 0.420,
-    boosts: [0.05, 0.22, 0.40, 0.58, 0.76, 0.91],
     nitroPickups: [0.08, 0.19, 0.31, 0.44, 0.57, 0.70, 0.83, 0.94],
     smashDensity: 1.6,
     trafficCount: 22,
     pedestrianCount: 42,
   },
 ];
-
-/** Endless Grand Prix Loop (Map 06) — alias kept for tutorial & legacy save compatibility */
-export const ENDLESS_ORDER: OrderDef = ORDERS.find((o) => o.isEndless)!;
 
 /** Returns the next non-endless delivery circuit ID, or null if on the final championship (12). */
 export function getNextDeliveryOrderId(currentId: number): number | null {
